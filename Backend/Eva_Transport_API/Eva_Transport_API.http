@@ -1,0 +1,11 @@
+@Eva_Transport_API_HostAddress = http://localhost:5017
+
+GET {{Eva_Transport_API_HostAddress}}/health
+Accept: application/json
+
+###
+
+GET {{Eva_Transport_API_HostAddress}}/api/setup/status
+Accept: application/json
+
+###

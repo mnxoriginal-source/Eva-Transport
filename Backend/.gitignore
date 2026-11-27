@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+*.user
+# Runtime data (uploaded files, development email pickup folder)
+**/App_Data/
+# Local secrets / environment overrides
+appsettings.*.local.json
+.env

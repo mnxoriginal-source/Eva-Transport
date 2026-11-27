@@ -1,0 +1,26 @@
+# Build output / dependencies
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/dist-ssr/
+.vs/
+*.user
+*.suo
+
+# Runtime data (uploads, development email pickup)
+**/App_Data/
+
+# Environment & local secrets (keep the *.example files)
+.env
+**/.env
+**/.env.local
+**/.env.*.local
+appsettings.*.local.json
+
+# Archived, unused scaffolding (contains an old env file)
+Frontend/eva-fleet-navigator-main/_archive/
+
+# Local tooling
+.claude/
+*.log
