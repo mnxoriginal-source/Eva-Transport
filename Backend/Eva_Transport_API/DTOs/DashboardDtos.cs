@@ -20,5 +20,9 @@ namespace Eva_Transport_API.DTOs
 
     public record EmployeeDashboardDto(EmployeeDto? Employee, EmployeeTransportDto? NextTrip, IReadOnlyList<BusTripDto> UpcomingTrips, int UnreadNotifications);
 
-    public record SystemStatusDto(string EmailProvider, bool EmailConfigured, string GeocodingProvider, bool SetupEnabled, string Environment, DateTime ServerTimeUtc);
+    public record SystemStatusDto(string EmailProvider, bool EmailConfigured, string GeocodingProvider, bool SetupEnabled, string Environment, DateTime ServerTimeUtc,
+        string DatabaseName, bool IsDevDatabase);
+
+    /// <summary>What every signed-in user may know about the database: only whether it holds test data.</summary>
+    public record DatabaseInfoDto(bool IsDevDatabase);
 }

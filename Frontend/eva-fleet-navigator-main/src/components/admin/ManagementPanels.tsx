@@ -18,6 +18,9 @@ import {
 const num = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v));
 const str = (v: unknown) => (v === null || v === undefined || v === "" ? null : String(v));
 
+/** For fields that list a company's records: usable only once a company is chosen. */
+const needsCompany = (company: unknown) => (company ? null : "select.chooseCompanyFirst" as TranslationKey);
+
 const companyOptions = () => ({ key: ["companies"], load: () => loadOptions<CompanyDto>("/api/companies?pageSize=100&sortBy=name", (c) => ({ value: String(c.id), label: c.name })) });
 
 const Tabs = <K extends string>({ tabs, value, onChange }: { tabs: { key: K; label: TranslationKey }[]; value: K; onChange: (k: K) => void }) => {
@@ -115,7 +118,7 @@ export const UsersPanel = () => {
 
   const fields: FieldDef[] = [
     { key: "role", label: "field.role", type: "select", required: true, options: API_ROLES.map((r) => ({ value: r, label: roleLabel(r) })), disabledWhen: (_, e) => e, help: "account.roleFirst" },
-    { key: "companyId", label: "field.company", type: "select", options: companyOptions, showWhen: (f) => !!f.role, requiredWhen: (f) => f.role !== "Admin",
+    { key: "companyId", label: "field.company", type: "select", options: companyOptions, emptyText: "select.noCompanies", showWhen: (f) => !!f.role, requiredWhen: (f) => f.role !== "Admin",
       disabledWhen: (f, e) => e && f.role !== "Admin" },
     { key: "fullName", label: "field.fullName", type: "text", required: true, maxLength: 150 },
     { key: "phoneNumber", label: "field.phone", type: "tel", maxLength: 20, requiredWhen: (f) => f.role !== "Admin" },
@@ -130,7 +133,8 @@ export const UsersPanel = () => {
     // Drivers
     { key: "licenseType", label: "field.licenseType", type: "text", maxLength: 50, showWhen: (f) => isDriverRole(f.role), requiredWhen: (f) => isDriverRole(f.role) },
     { key: "licenseNumber", label: "field.license", type: "text", maxLength: 100, showWhen: (f) => isDriverRole(f.role), requiredWhen: (f) => isDriverRole(f.role) },
-    { key: "vehicleId", label: "field.assignedVehicle", type: "select", showWhen: (f) => isDriverRole(f.role) && !!f.companyId, help: "account.oneVehicle",
+    { key: "vehicleId", label: "field.assignedVehicle", type: "select", showWhen: (f) => isDriverRole(f.role), blockedWhen: (f) => needsCompany(f.companyId), help: "account.oneVehicle",
+      emptyText: (f) => (f.role === "BusDriver" ? "select.noBuses" : "select.noTrucks"),
       options: (f) => vehicleOptions(vehicleType(f), f.companyId, f.busDriverId ?? f.truckDriverId, t) },
     { key: "isActive", label: "field.isActive", type: "checkbox", showWhen: (f) => f.role !== "Admin" || editing(f) },
   ];
@@ -204,7 +208,7 @@ export const EmployeesPanel = () => {
   const [loginFor, setLoginFor] = useState<EmployeeDto | null>(null);
   const [resetFor, setResetFor] = useState<EmployeeDto | null>(null);
   const fields: FieldDef[] = [
-    ...(isAdmin ? [{ key: "companyId", label: "field.company", type: "select", required: true, options: companyOptions, disabledWhen: (f: FormValues, e: boolean) => e && !!f.hasAccount } as FieldDef] : []),
+    ...(isAdmin ? [{ key: "companyId", label: "field.company", type: "select", required: true, options: companyOptions, emptyText: "select.noCompanies", disabledWhen: (f: FormValues, e: boolean) => e && !!f.hasAccount } as FieldDef] : []),
     { key: "name", label: "field.name", type: "text", required: true, maxLength: 100 },
     { key: "phone", label: "field.phone", type: "tel", required: true, maxLength: 20 },
     // New employees always get a login; older records without one keep an optional contact email until "Create login".
@@ -254,11 +258,11 @@ const VehicleManager = ({ type }: { type: "bus" | "truck" }) => {
   const isAdmin = user?.role === "admin";
   const driversPath = type === "bus" ? "/api/bus-drivers" : "/api/truck-drivers";
   const fields: FieldDef[] = [
-    ...(isAdmin ? [{ key: "companyId", label: "field.company", type: "select", required: true, options: companyOptions, disabledWhen: (_: FormValues, editing: boolean) => editing } as FieldDef] : []),
+    ...(isAdmin ? [{ key: "companyId", label: "field.company", type: "select", required: true, options: companyOptions, emptyText: "select.noCompanies", disabledWhen: (_: FormValues, editing: boolean) => editing } as FieldDef] : []),
     { key: "plateNumber", label: "field.plate", type: "text", required: true, maxLength: 20 },
     { key: "capacity", label: type === "bus" ? "field.capacitySeats" : "field.capacityKg", type: "number", required: true, min: 1, max: type === "bus" ? 200 : 100000, step: 1 },
     { key: "model", label: "field.model", type: "text", maxLength: 100 },
-    { key: "driverId", label: "field.driver", type: "select", showWhen: (f) => !!f.companyId, help: "account.oneDriver",
+    { key: "driverId", label: "field.driver", type: "select", blockedWhen: (f) => needsCompany(f.companyId), emptyText: "select.noDrivers", help: "account.oneDriver",
       options: (f) => ({ key: [driversPath, "assign", f.companyId, f.id], load: () => loadOptions<DriverDto>(`${driversPath}${qs({ companyId: f.companyId, pageSize: 100 })}`, (d) => {
         const other = d.vehicles.filter((v) => String(v.id) !== String(f.id ?? ""));
         return { value: String(d.id), label: `${d.name} · ${other.length ? `${t("account.drives")} ${other.map((v) => v.plateNumber).join(", ")}` : t("account.free")}` };
@@ -309,15 +313,15 @@ const DriverManager = ({ type }: { type: "bus" | "truck" }) => {
   const [loginFor, setLoginFor] = useState<DriverDto | null>(null);
   const [resetFor, setResetFor] = useState<DriverDto | null>(null);
   const fields: FieldDef[] = [
-    ...(isAdmin ? [{ key: "companyId", label: "field.company", type: "select", required: true, options: companyOptions, disabledWhen: (_: FormValues, editing: boolean) => editing } as FieldDef] : []),
+    ...(isAdmin ? [{ key: "companyId", label: "field.company", type: "select", required: true, options: companyOptions, emptyText: "select.noCompanies", disabledWhen: (_: FormValues, editing: boolean) => editing } as FieldDef] : []),
     { key: "name", label: "field.name", type: "text", required: true, maxLength: 100 },
     { key: "type", label: "field.licenseType", type: "text", required: true, maxLength: 50 },
     { key: "licenseNumber", label: "field.license", type: "text", required: true, maxLength: 100 },
     { key: "phone", label: "field.phone", type: "tel", required: true, maxLength: 20 },
     { key: "email", label: "field.emailLogin", type: "email", maxLength: 256, requiredWhen: (f, e) => !e || !!f.hasAccount },
     { key: "password", label: "login.password", type: "password", required: true, showWhen: (f) => !f.__editing },
-    { key: "vehicleId", label: type === "bus" ? "field.assignedBus" : "field.assignedTruck", type: "select", showWhen: (f) => !!f.companyId, help: "account.oneVehicle",
-      options: (f) => vehicleOptions(type, f.companyId, f.id, t) },
+    { key: "vehicleId", label: type === "bus" ? "field.assignedBus" : "field.assignedTruck", type: "select", blockedWhen: (f) => needsCompany(f.companyId), help: "account.oneVehicle",
+      emptyText: type === "bus" ? "select.noBuses" : "select.noTrucks", options: (f) => vehicleOptions(type, f.companyId, f.id, t) },
     { key: "isActive", label: "field.isActive", type: "checkbox", help: "account.deactivateNote" },
   ];
   return (
@@ -387,6 +391,12 @@ const TripStatusAction = ({ path, status, onDone }: { path: string; status: Trip
   );
 };
 
+/** A trip's vehicle option, carrying its assigned driver so picking the vehicle fills in the driver. */
+const withDriver = (v: VehicleDto, label: string, t: (k: TranslationKey) => string): Option => {
+  const d = v.drivers[0];
+  return { value: String(v.id), label: `${label} · ${d ? d.name : t("trip.noAssignedDriver")}`, meta: { driverId: d ? String(d.id) : null } };
+};
+
 const statusFilter = (t: (k: TranslationKey) => string) => ({ key: "status", label: "field.status" as TranslationKey, options: TRIP_STATUSES.map((s) => ({ value: s, label: t(`tripStatus.${s}` as TranslationKey) })) });
 
 const BusTripManager = () => {
@@ -396,9 +406,10 @@ const BusTripManager = () => {
   const company = (f: FormValues) => f.companyId ?? user?.companyId ?? null;
   const fields: FieldDef[] = [
     ...(isAdmin ? [{ key: "companyId", label: "field.company", type: "select", required: true, options: companyOptions } as FieldDef] : []),
-    { key: "busId", label: "field.bus", type: "select", required: true, showWhen: (f) => !!company(f),
-      options: (f) => ({ key: ["buses", company(f)], load: () => loadOptions<VehicleDto>(`/api/buses${qs({ companyId: company(f), isActive: true, pageSize: 100 })}`, (b) => ({ value: String(b.id), label: `${b.plateNumber} (${b.capacity})` })) }) },
-    { key: "busDriverId", label: "field.driver", type: "select", showWhen: (f) => !!company(f),
+    { key: "busId", label: "field.bus", type: "select", required: true, blockedWhen: (f) => needsCompany(company(f)), emptyText: "select.noBuses",
+      options: (f) => ({ key: ["buses", company(f)], load: () => loadOptions<VehicleDto>(`/api/buses${qs({ companyId: company(f), isActive: true, pageSize: 100 })}`, (b) => withDriver(b, `${b.plateNumber} (${b.capacity})`, t)) }),
+      onPick: (o, setValue) => setValue("busDriverId", (o?.meta?.driverId as string | null) ?? null) },
+    { key: "busDriverId", label: "field.driver", type: "select", blockedWhen: (f) => needsCompany(company(f)), emptyText: "select.noDrivers", help: "trip.driverFromVehicle",
       options: (f) => ({ key: ["bus-drivers", company(f)], load: () => loadOptions<DriverDto>(`/api/bus-drivers${qs({ companyId: company(f), isActive: true, pageSize: 100 })}`, (d) => ({ value: String(d.id), label: d.name })) }) },
     { key: "startTime", label: "field.start", type: "datetime", required: true },
     { key: "endTime", label: "field.end", type: "datetime", required: true },
@@ -409,7 +420,7 @@ const BusTripManager = () => {
     { key: "destinationName", label: "field.destination", type: "text", maxLength: 200, geocode: { lat: "destinationLatitude", lng: "destinationLongitude" } },
     { key: "destinationLatitude", label: "field.latitude", type: "number", min: -90, max: 90 },
     { key: "destinationLongitude", label: "field.longitude", type: "number", min: -180, max: 180 },
-    { key: "employeeIds", label: "field.employees", type: "multiselect", showWhen: (f) => !!company(f),
+    { key: "employeeIds", label: "field.employees", type: "multiselect", blockedWhen: (f) => needsCompany(company(f)), emptyText: "select.noEmployees",
       options: (f) => ({ key: ["employees", company(f)], load: () => loadOptions<EmployeeDto>(`/api/employees${qs({ companyId: company(f), isActive: true, pageSize: 100 })}`, (e) => ({ value: String(e.id), label: `${e.name} · ${e.pickupLocation}` })) }) },
   ];
   return (
@@ -452,9 +463,10 @@ const TruckTripManager = () => {
   const company = (f: FormValues) => f.companyId ?? user?.companyId ?? null;
   const fields: FieldDef[] = [
     ...(isAdmin ? [{ key: "companyId", label: "field.company", type: "select", required: true, options: companyOptions } as FieldDef] : []),
-    { key: "truckId", label: "field.truck", type: "select", required: true, showWhen: (f) => !!company(f),
-      options: (f) => ({ key: ["trucks", company(f)], load: () => loadOptions<VehicleDto>(`/api/trucks${qs({ companyId: company(f), isActive: true, pageSize: 100 })}`, (b) => ({ value: String(b.id), label: b.plateNumber })) }) },
-    { key: "truckDriverId", label: "field.driver", type: "select", showWhen: (f) => !!company(f),
+    { key: "truckId", label: "field.truck", type: "select", required: true, blockedWhen: (f) => needsCompany(company(f)), emptyText: "select.noTrucks",
+      options: (f) => ({ key: ["trucks", company(f)], load: () => loadOptions<VehicleDto>(`/api/trucks${qs({ companyId: company(f), isActive: true, pageSize: 100 })}`, (b) => withDriver(b, b.plateNumber, t)) }),
+      onPick: (o, setValue) => setValue("truckDriverId", (o?.meta?.driverId as string | null) ?? null) },
+    { key: "truckDriverId", label: "field.driver", type: "select", blockedWhen: (f) => needsCompany(company(f)), emptyText: "select.noDrivers", help: "trip.driverFromVehicle",
       options: (f) => ({ key: ["truck-drivers", company(f)], load: () => loadOptions<DriverDto>(`/api/truck-drivers${qs({ companyId: company(f), isActive: true, pageSize: 100 })}`, (d) => ({ value: String(d.id), label: d.name })) }) },
     { key: "startTime", label: "field.start", type: "datetime", required: true },
     { key: "endTime", label: "field.end", type: "datetime", required: true },

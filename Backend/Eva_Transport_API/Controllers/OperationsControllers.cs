@@ -108,5 +108,6 @@ namespace Eva_Transport_API.Controllers
         [HttpGet("truck-driver"), Authorize(Roles = Roles.TruckDriver)] public Task<TruckDriverDashboardDto> TruckDriver(CancellationToken ct) => dashboards.TruckDriverAsync(ct);
         [HttpGet("employee"), Authorize(Roles = Roles.Employee)] public Task<EmployeeDashboardDto> Employee(CancellationToken ct) => dashboards.EmployeeAsync(ct);
         [HttpGet("system-status"), Authorize(Roles = Roles.Admin)] public Task<SystemStatusDto> System(CancellationToken ct) => dashboards.SystemStatusAsync(ct);
+        [HttpGet("database")] public DatabaseInfoDto Database() => dashboards.DatabaseInfo();
     }
 }

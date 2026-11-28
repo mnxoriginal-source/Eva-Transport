@@ -14,7 +14,7 @@ import { passwordOk } from "@/lib/password";
 const PickOnMap = lazy(() => import("./PickOnMap"));
 
 export type FormValues = Record<string, unknown>;
-export interface Option { value: string; label: string }
+export interface Option { value: string; label: string; /** Extra data for `onPick` (e.g. a vehicle's assigned driver). */ meta?: Record<string, unknown> }
 
 export interface FieldDef {
   key: string;
@@ -32,6 +32,12 @@ export interface FieldDef {
   /** Static options or options loaded from the API (may depend on other form values). */
   options?: Option[] | ((form: FormValues) => { key: unknown[]; load: () => Promise<Option[]> } | null);
   showWhen?: (form: FormValues) => boolean;
+  /** Select/multiselect: shown but unusable until this returns null (e.g. "Choose the company first"). */
+  blockedWhen?: (form: FormValues) => TranslationKey | null;
+  /** Select/multiselect: text when the list loaded but is empty (default "Nothing to choose yet"). */
+  emptyText?: TranslationKey | ((form: FormValues) => TranslationKey);
+  /** Select: called when the user picks an option (or clears it), to fill other fields. */
+  onPick?: (option: Option | null, setValue: (k: string, v: unknown) => void, form: FormValues) => void;
   disabledWhen?: (form: FormValues, editing: boolean) => boolean;
   /** Adds an address search that fills this text field and the given latitude/longitude fields. */
   geocode?: { lat: string; lng: string };
@@ -111,17 +117,32 @@ const GeoSearch = ({ onPick }: { onPick: (r: GeocodeResultDto) => void }) => {
 
 const FieldInput = ({ field, form, setValue, editing, error }: { field: FieldDef; form: FormValues; setValue: (k: string, v: unknown) => void; editing: boolean; error?: string }) => {
   const { t } = useLanguage();
-  const dynamic = typeof field.options === "function" ? field.options(form) : null;
+  const id = `f-${field.key}`;
+  const blocked = field.blockedWhen?.(form) ?? null;
+  const dynamic = typeof field.options === "function" && !blocked ? field.options(form) : null;
   const optionsQuery = useQuery({
     queryKey: ["options", field.key, ...(dynamic?.key ?? [])],
     queryFn: () => dynamic!.load(),
     enabled: !!dynamic,
     staleTime: 30_000,
+    retry: 1,
   });
   const options: Option[] = Array.isArray(field.options) ? field.options : optionsQuery.data ?? [];
   const value = form[field.key];
-  const disabled = field.disabledWhen?.(form, editing) ?? false;
-  const id = `f-${field.key}`;
+  const disabled = !!blocked || (field.disabledWhen?.(form, editing) ?? false);
+  // State of a loaded list: blocked by another field, loading, failed, or empty.
+  const loadFailed = !!dynamic && optionsQuery.isError;
+  const loaded = Array.isArray(field.options) || (!!dynamic && optionsQuery.isSuccess);
+  const empty = loaded && options.length === 0;
+  const emptyText: TranslationKey = (typeof field.emptyText === "function" ? field.emptyText(form) : field.emptyText) ?? "select.empty";
+  const listState: ReactNode = blocked
+    ? <p className="text-xs text-muted-foreground mt-1" data-testid={`${id}-blocked`}>{t(blocked)}</p>
+    : loadFailed
+      ? <p className="text-xs text-destructive mt-1 flex items-center gap-2" role="alert">
+          {t("select.loadFailed")} –
+          <button type="button" onClick={() => optionsQuery.refetch()} className="underline font-medium hover:no-underline">{t("common.retry")}</button>
+        </p>
+      : empty ? <p className="text-xs text-muted-foreground mt-1">{t(emptyText)}</p> : null;
   const [showMap, setShowMap] = useState(false);
   const required = field.requiredWhen ? field.requiredWhen(form, editing) : field.required;
 
@@ -144,8 +165,13 @@ const FieldInput = ({ field, form, setValue, editing, error }: { field: FieldDef
       break;
     case "select":
       control = (
-        <select id={id} className={inputClass} value={value === null || value === undefined ? "" : String(value)} required={field.required} disabled={disabled} onChange={(e) => setValue(field.key, e.target.value === "" ? null : e.target.value)}>
-          <option value="">{optionsQuery.isLoading ? t("common.loading") : "—"}</option>
+        <select id={id} className={inputClass} value={value === null || value === undefined ? "" : String(value)} required={field.required} disabled={disabled}
+          onChange={(e) => {
+            const v = e.target.value === "" ? null : e.target.value;
+            setValue(field.key, v);
+            field.onPick?.(options.find((o) => o.value === v) ?? null, setValue, form);
+          }}>
+          <option value="">{blocked ? t(blocked) : optionsQuery.isLoading ? t("common.loading") : loadFailed ? t("select.loadFailed") : empty ? t(emptyText) : "—"}</option>
           {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       );
@@ -155,7 +181,7 @@ const FieldInput = ({ field, form, setValue, editing, error }: { field: FieldDef
       control = (
         <div className="max-h-44 overflow-y-auto rounded-xl border border-border p-2 space-y-1 bg-secondary/30">
           {optionsQuery.isLoading && <p className="text-xs text-muted-foreground p-1">{t("common.loading")}</p>}
-          {!optionsQuery.isLoading && options.length === 0 && <p className="text-xs text-muted-foreground p-1">{t("common.empty")}</p>}
+          {!blocked && !loadFailed && !empty && !optionsQuery.isLoading && options.length === 0 && <p className="text-xs text-muted-foreground p-1">—</p>}
           {options.map((o) => (
             <label key={o.value} className="flex items-center gap-2 text-sm px-2 py-1 rounded-lg hover:bg-secondary/60 cursor-pointer">
               <input type="checkbox" className="w-4 h-4" checked={selected.has(o.value)} disabled={disabled}
@@ -192,6 +218,7 @@ const FieldInput = ({ field, form, setValue, editing, error }: { field: FieldDef
         </label>
       )}
       {control}
+      {(field.type === "select" || field.type === "multiselect") && listState}
       {field.geocode && !disabled && (
         <GeoSearch onPick={(r) => { setValue(field.key, r.displayName.slice(0, 200)); setValue(field.geocode!.lat, Number(r.latitude.toFixed(6))); setValue(field.geocode!.lng, Number(r.longitude.toFixed(6))); }} />
       )}

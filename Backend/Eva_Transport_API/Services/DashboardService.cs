@@ -14,6 +14,7 @@ namespace Eva_Transport_API.Services
         Task<TruckDriverDashboardDto> TruckDriverAsync(CancellationToken ct = default);
         Task<EmployeeDashboardDto> EmployeeAsync(CancellationToken ct = default);
         Task<SystemStatusDto> SystemStatusAsync(CancellationToken ct = default);
+        DatabaseInfoDto DatabaseInfo();
     }
 
     public sealed class DashboardService(AppDbContext db, ICurrentUser me, IHostEnvironment env, BusinessClock clock,
@@ -138,8 +139,12 @@ namespace Eva_Transport_API.Services
         {
             var o = email.Value;
             var configured = o.Provider.Equals("Smtp", StringComparison.OrdinalIgnoreCase) ? !string.IsNullOrWhiteSpace(o.SmtpHost) : o.Provider.Equals("File", StringComparison.OrdinalIgnoreCase);
-            return Task.FromResult(new SystemStatusDto(o.Provider, configured, new Uri(geo.Value.BaseUrl).Host, !string.IsNullOrWhiteSpace(bootstrap.Value.SetupToken), env.EnvironmentName, DateTime.UtcNow));
+            var dbName = db.Database.GetDbConnection().Database;
+            return Task.FromResult(new SystemStatusDto(o.Provider, configured, new Uri(geo.Value.BaseUrl).Host, !string.IsNullOrWhiteSpace(bootstrap.Value.SetupToken), env.EnvironmentName, DateTime.UtcNow,
+                dbName, DevDatabase.Is(dbName)));
         }
+
+        public DatabaseInfoDto DatabaseInfo() => new(DevDatabase.Is(db.Database.GetDbConnection().Database));
 
         internal static double Haversine(GeoPoint a, GeoPoint b)
         {
@@ -150,5 +155,13 @@ namespace Eva_Transport_API.Services
             var h = Math.Sin(dLat / 2) * Math.Sin(dLat / 2) + Math.Cos(ToRad(a.Latitude)) * Math.Cos(ToRad(b.Latitude)) * Math.Sin(dLng / 2) * Math.Sin(dLng / 2);
             return 2 * R * Math.Asin(Math.Sqrt(h));
         }
+    }
+
+    /// <summary>The test-data database (see SETUP_GUIDE.md): "Eva_Transport_API_Dev", or any database whose name ends in "_Dev".</summary>
+    public static class DevDatabase
+    {
+        public const string Name = "Eva_Transport_API_Dev";
+        public static bool Is(string? databaseName) =>
+            !string.IsNullOrEmpty(databaseName) && (databaseName.Equals(Name, StringComparison.OrdinalIgnoreCase) || databaseName.EndsWith("_Dev", StringComparison.OrdinalIgnoreCase));
     }
 }

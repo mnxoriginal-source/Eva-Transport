@@ -67,7 +67,7 @@ GET: Admin, Supervisor, the driver themself. Write: Admin. `{ name, type, licens
 | GET `/` | Admin, Supervisor, BusDriver (own), Employee (own). Filters `companyId, vehicleId, driverId, status, from, to`. |
 |---|---|
 | GET `/{id}` | includes employees with pickup status/order |
-| POST `/`, PUT `/{id}` | Admin/Supervisor. `{ busId, busDriverId?, startTime, endTime, routeName?, startLocationName?, startLatitude?, startLongitude?, destinationName?, destinationLatitude?, destinationLongitude?, employeeIds: [] (pickup order) }`. Validates company, active bus/driver, capacity, ≤ 24 h, no overlapping trip for bus or driver (409). Notifies driver and employees. |
+| POST `/`, PUT `/{id}` | Admin/Supervisor. `{ busId, busDriverId?, startTime, endTime, routeName?, startLocationName?, startLatitude?, startLongitude?, destinationName?, destinationLatitude?, destinationLongitude?, employeeIds: [] (pickup order) }`. Validates company, active bus/driver, capacity, ≤ 24 h, no overlapping trip for bus or driver (409). `busDriverId` must be the bus's assigned driver (or empty) – otherwise 400 with `errors.BusDriverId` naming the assigned driver. Truck trips: same rule for `truckDriverId` (`errors.TruckDriverId`). Notifies driver and employees. |
 | PATCH `/{id}/status` | Admin/Supervisor or the assigned driver. `{ status, note? }`. Transitions: Scheduled→InProgress/Delayed/Cancelled; InProgress→Delayed/Completed/Cancelled; Delayed→InProgress/Completed/Cancelled. Drivers cannot cancel. Sets actual start/end. |
 | PATCH `/{id}/employees/{employeeId}/pickup` | `{ status: Waiting|PickedUp|Absent|DroppedOff }` |
 | DELETE `/{id}` | Admin/Supervisor |
@@ -120,7 +120,7 @@ GET `/` (`unreadOnly`), GET `/unread-count`, POST `/{id}/read`, POST `/read-all`
 `GET /search?q=` → `[{ displayName, latitude, longitude }]`; `GET /reverse?lat=&lng=`.
 
 ## Dashboards — `/api/dashboard`
-`GET /manager?companyId=` (Admin/Supervisor) – counts, trips today/in progress, on-time rate (completed ≤ 10 min after scheduled end, last 30 days), average trip minutes, last 7 days. `GET /bus-driver`, `GET /truck-driver`, `GET /employee` (role-specific). `GET /system-status` (Admin).
+`GET /manager?companyId=` (Admin/Supervisor) – counts, trips today/in progress, on-time rate (completed ≤ 10 min after scheduled end, last 30 days), average trip minutes, last 7 days. `GET /bus-driver`, `GET /truck-driver`, `GET /employee` (role-specific). `GET /system-status` (Admin; includes `databaseName`, `isDevDatabase`). `GET /database` (any signed-in user) → `{ isDevDatabase }` – true for `Eva_Transport_API_Dev` or any database name ending in `_Dev`; the UI shows a DEV DATABASE badge.
 
 ## Health
 `GET /health` (anonymous) → `{ status: "Healthy" }` or 503.

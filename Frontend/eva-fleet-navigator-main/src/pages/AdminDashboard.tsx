@@ -110,6 +110,7 @@ const SettingsPanel = () => {
           {q.data && (
             <dl className="space-y-3 text-sm">
               {([
+                ["settings.database", q.data.databaseName],
                 ["settings.environment", q.data.environment],
                 ["settings.emailProvider", q.data.emailProvider],
                 ["settings.emailConfigured", q.data.emailConfigured ? t("common.yes") : t("common.no")],
@@ -119,6 +120,7 @@ const SettingsPanel = () => {
               ] as const).map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-4 p-3 rounded-lg bg-secondary/50"><dt className="text-muted-foreground">{t(k)}</dt><dd className="font-medium">{v}</dd></div>
               ))}
+              {q.data.isDevDatabase && <p className="text-xs text-warning" data-testid="dev-db-note">{t("settings.devDatabaseNote")}</p>}
               {q.data.setupEnabled && <p className="text-xs text-warning">{t("settings.setupWarning")}</p>}
             </dl>
           )}

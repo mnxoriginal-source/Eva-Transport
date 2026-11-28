@@ -13,6 +13,7 @@ import LanguageSwitcher from "@/components/LanguageSwitcher";
 import ThemeToggle from "@/components/ThemeToggle";
 import NotificationDropdown from "@/components/NotificationDropdown";
 import SignOutDialog from "@/components/SignOutDialog";
+import DevDatabaseBadge from "@/components/DevDatabaseBadge";
 import { onRealtimeStatus, ConnectionStatus } from "@/lib/realtime";
 
 type NavItem = { labelKey: TranslationKey; icon: React.ElementType; id: string };
@@ -197,6 +198,7 @@ const DashboardLayout = ({ children }: Props) => {
             {t(config.nav.find((n) => n.id === activeTab)?.labelKey || "nav.dashboard")}
           </h2>
           <div className="ml-auto flex items-center gap-2">
+            <DevDatabaseBadge />
             <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-muted-foreground" title={rtLabel}>
               <span className={`w-2 h-2 rounded-full ${statusColor[rt]} ${rt === "connected" ? "animate-glow-pulse" : ""}`} /> {rtLabel}
             </span>

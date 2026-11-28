@@ -29,6 +29,16 @@ namespace Eva_Transport_API.Services
             if ((end.Value - start.Value).TotalHours > 24) throw new BadRequestException("A trip cannot last more than 24 hours.");
         }
 
+        /// <summary>A trip is driven by the vehicle's assigned driver (one driver per vehicle, set in Fleet / Drivers).</summary>
+        public static void EnsureAssignedDriver(string field, string kind, string plate, int driverId, string driverName, IEnumerable<(int Id, string Name)> assigned)
+        {
+            var current = assigned.FirstOrDefault();
+            if (current.Id == driverId) return;
+            throw new FieldException(field, current.Id == 0
+                ? $"{driverName} is not the driver of {kind} {plate}: this {kind} has no assigned driver. Assign {driverName} to it in Fleet first, or leave the driver empty."
+                : $"{driverName} is not the driver of {kind} {plate}. Its assigned driver is {current.Name}. Choose {current.Name}, or change the {kind}'s driver in Fleet first.");
+        }
+
         public static DateTime Utc(DateTime d) => d.Kind switch
         {
             DateTimeKind.Utc => d,
@@ -125,7 +135,7 @@ namespace Eva_Transport_API.Services
             ValidatePoint(req.StartLatitude, req.StartLongitude, "start");
             ValidatePoint(req.DestinationLatitude, req.DestinationLongitude, "destination");
 
-            var bus = await db.Buses.FirstOrDefaultAsync(b => b.Id == req.BusId, ct) ?? throw new BadRequestException("Bus not found.");
+            var bus = await db.Buses.Include(b => b.busDrivers).FirstOrDefaultAsync(b => b.Id == req.BusId, ct) ?? throw new BadRequestException("Bus not found.");
             me.EnsureCompany(bus.CompanyId);
             if (!bus.Status) throw new BadRequestException("The selected bus is not active.");
             if (trip.Id != 0 && trip.BusId != bus.Id && trip.bus is not null && trip.bus.CompanyId != bus.CompanyId)
@@ -135,6 +145,7 @@ namespace Eva_Transport_API.Services
             {
                 var driver = await db.BusDrivers.FirstOrDefaultAsync(d => d.Id == req.BusDriverId, ct) ?? throw new BadRequestException("Driver not found.");
                 if (driver.CompanyId != bus.CompanyId) throw new BadRequestException("The driver belongs to another company.");
+                TripRules.EnsureAssignedDriver("BusDriverId", "bus", bus.PlateNumber, driver.Id, driver.Name, bus.busDrivers!.Select(d => (d.Id, d.Name)));
                 if (!driver.Status) throw new BadRequestException("The selected driver is not active.");
                 if (await db.BusTrips.AnyAsync(t => t.Id != trip.Id && t.BusDriverId == driver.Id && TripRules.Open.Contains(t.TripStatus) && t.StartTime < end && t.EndTime > start, ct))
                     throw new ConflictException("The driver already has a trip in this time window.");
@@ -331,7 +342,7 @@ namespace Eva_Transport_API.Services
             BusTripService.ValidatePoint(req.OriginLatitude, req.OriginLongitude, "origin");
             BusTripService.ValidatePoint(req.DestinationLatitude, req.DestinationLongitude, "destination");
 
-            var truck = await db.Trucks.FirstOrDefaultAsync(b => b.Id == req.TruckId, ct) ?? throw new BadRequestException("Truck not found.");
+            var truck = await db.Trucks.Include(b => b.truckDrivers).FirstOrDefaultAsync(b => b.Id == req.TruckId, ct) ?? throw new BadRequestException("Truck not found.");
             me.EnsureCompany(truck.CompanyId);
             if (!truck.Status) throw new BadRequestException("The selected truck is not active.");
             if (trip.Id != 0 && trip.truck is not null && trip.truck.CompanyId != truck.CompanyId) throw new BadRequestException("A trip cannot be moved to another company's truck.");
@@ -339,6 +350,7 @@ namespace Eva_Transport_API.Services
             {
                 var driver = await db.TruckDrivers.FirstOrDefaultAsync(d => d.Id == req.TruckDriverId, ct) ?? throw new BadRequestException("Driver not found.");
                 if (driver.CompanyId != truck.CompanyId) throw new BadRequestException("The driver belongs to another company.");
+                TripRules.EnsureAssignedDriver("TruckDriverId", "truck", truck.PlateNumber, driver.Id, driver.Name, truck.truckDrivers!.Select(d => (d.Id, d.Name)));
                 if (!driver.Status) throw new BadRequestException("The selected driver is not active.");
                 if (await db.TruckTrips.AnyAsync(t => t.Id != trip.Id && t.TruckDriverId == driver.Id && TripRules.Open.Contains(t.TripStatus) && t.StartTime < end && t.EndTime > start, ct))
                     throw new ConflictException("The driver already has a trip in this time window.");

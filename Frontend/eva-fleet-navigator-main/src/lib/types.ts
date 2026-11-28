@@ -376,6 +376,7 @@ export interface TruckDriverDashboardDto {
 }
 export interface EmployeeTransportDto { trip: BusTripDto; pickupStatus: PickupStatus; busLocation: VehicleMapDto | null }
 export interface EmployeeDashboardDto { employee: EmployeeDto | null; nextTrip: EmployeeTransportDto | null; upcomingTrips: BusTripDto[]; unreadNotifications: number }
-export interface SystemStatusDto { emailProvider: string; emailConfigured: boolean; geocodingProvider: string; setupEnabled: boolean; environment: string; serverTimeUtc: string }
+export interface SystemStatusDto { emailProvider: string; emailConfigured: boolean; geocodingProvider: string; setupEnabled: boolean; environment: string; serverTimeUtc: string; databaseName: string; isDevDatabase: boolean }
+export interface DatabaseInfoDto { isDevDatabase: boolean }
 export interface GeocodeResultDto { displayName: string; latitude: number; longitude: number }
 export interface SetupStatusDto { requiresSetup: boolean; setupEnabled: boolean }
