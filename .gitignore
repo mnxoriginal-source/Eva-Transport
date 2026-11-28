@@ -18,9 +18,6 @@
 **/.env.*.local
 appsettings.*.local.json
 
-# Archived, unused scaffolding (contains an old env file)
-Frontend/eva-fleet-navigator-main/_archive/
-
 # Local tooling
 .claude/
 *.log
