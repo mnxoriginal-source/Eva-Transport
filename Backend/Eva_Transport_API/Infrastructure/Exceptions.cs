@@ -9,6 +9,35 @@ namespace Eva_Transport_API.Infrastructure
     public abstract class AppException(string message, int statusCode) : Exception(message)
     {
         public int StatusCode { get; } = statusCode;
+
+        /// <summary>Extra ProblemDetails members (e.g. "errors" for field errors, "code" for UI flows).</summary>
+        public virtual IDictionary<string, object?>? Extensions => null;
+    }
+
+    /// <summary>A business-rule error that belongs to one input field (e.g. duplicate email). Rendered like a validation error.</summary>
+    public sealed class FieldException(string field, string message, int statusCode = StatusCodes.Status400BadRequest) : AppException(message, statusCode)
+    {
+        public string Field { get; } = field;
+        public override IDictionary<string, object?>? Extensions => new Dictionary<string, object?>
+        {
+            ["errors"] = new Dictionary<string, string[]> { [Field] = [Message] }
+        };
+    }
+
+    /// <summary>The chosen vehicle already has a driver (or the driver already has a vehicle). The UI asks to confirm a move.</summary>
+    public sealed class VehicleAssignedException(string assignedTo, string message) : AppException(message, StatusCodes.Status409Conflict)
+    {
+        public override IDictionary<string, object?>? Extensions => new Dictionary<string, object?>
+        {
+            ["code"] = "vehicle_assigned",
+            ["assignedTo"] = assignedTo
+        };
+    }
+
+    /// <summary>The user still has the administrator's password and must replace it before using anything else.</summary>
+    public sealed class PasswordChangeRequiredException() : AppException("Choose your own password before continuing.", StatusCodes.Status403Forbidden)
+    {
+        public override IDictionary<string, object?>? Extensions => new Dictionary<string, object?> { ["code"] = "password_change_required" };
     }
 
     public sealed class NotFoundException(string message = "The requested resource was not found.") : AppException(message, StatusCodes.Status404NotFound);
@@ -23,12 +52,14 @@ namespace Eva_Transport_API.Infrastructure
         public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
         {
             int status;
+            IDictionary<string, object?>? extensions = null;
             string title;
             string detail;
 
             switch (exception)
             {
                 case AppException app:
+                    extensions = app.Extensions;
                     status = app.StatusCode;
                     title = ReasonPhrase(status);
                     detail = app.Message;
@@ -66,8 +97,15 @@ namespace Eva_Transport_API.Infrastructure
             {
                 HttpContext = httpContext,
                 Exception = exception,
-                ProblemDetails = new ProblemDetails { Status = status, Title = title, Detail = detail }
+                ProblemDetails = WithExtensions(new ProblemDetails { Status = status, Title = title, Detail = detail }, extensions)
             });
+        }
+
+        private static ProblemDetails WithExtensions(ProblemDetails pd, IDictionary<string, object?>? extensions)
+        {
+            if (extensions is not null)
+                foreach (var (k, v) in extensions) pd.Extensions[k] = v;
+            return pd;
         }
 
         private static string ReasonPhrase(int status) => status switch

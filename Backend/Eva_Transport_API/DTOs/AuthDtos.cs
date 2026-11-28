@@ -19,7 +19,7 @@ namespace Eva_Transport_API.DTOs
     public record MeDto(
         string Id, string FullName, string Email, string Role, bool IsActive,
         int? CompanyId, string? CompanyName, int? EmployeeId, int? BusDriverId, int? TruckDriverId,
-        string? PhoneNumber, DateTime CreatedAt, DateTime? LastLoginAt);
+        string? PhoneNumber, DateTime CreatedAt, DateTime? LastLoginAt, bool MustChangePassword);
 
     public class ForgotPasswordRequest
     {
@@ -38,14 +38,6 @@ namespace Eva_Transport_API.DTOs
         [Required, StringLength(128)] public string CurrentPassword { get; set; } = string.Empty;
         [Required, StringLength(128, MinimumLength = 8)] public string NewPassword { get; set; } = string.Empty;
     }
-
-    public class AcceptInvitationRequest
-    {
-        [Required, StringLength(200)] public string Token { get; set; } = string.Empty;
-        [Required, StringLength(128, MinimumLength = 8)] public string Password { get; set; } = string.Empty;
-    }
-
-    public record InvitationInfoDto(string FullName, string Email, string Role, string? CompanyName, DateTime ExpiresAt);
 
     public class UpdateProfileRequest
     {

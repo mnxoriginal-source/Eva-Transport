@@ -11,20 +11,28 @@ namespace Eva_Transport_API.Controllers
     public sealed class UsersController(IUserService users) : ControllerBase
     {
         [HttpGet] public Task<PagedResult<UserDto>> List([FromQuery] UserQuery q, CancellationToken ct) => users.ListAsync(q, ct);
-        [HttpGet("{id}")] public Task<UserDto> Get(string id, CancellationToken ct) => users.GetAsync(id, ct);
+        [HttpGet("{id}")] public Task<AccountDto> Get(string id, CancellationToken ct) => users.GetAsync(id, ct);
 
-        /// <summary>Creates an account without a password and emails a one-time invitation link.</summary>
+        /// <summary>
+        /// Creates the login (email + password) and, for non-admins, the Employee / BusDriver / TruckDriver record and the
+        /// vehicle assignment in ONE transaction. The person must change the password at first sign-in.
+        /// </summary>
         [HttpPost]
-        public async Task<ActionResult<UserDto>> Create(CreateUserRequest req, CancellationToken ct)
+        public async Task<ActionResult<AccountDto>> Create(AccountRequest req, CancellationToken ct)
         {
-            var u = await users.CreateAsync(req, ct);
-            return CreatedAtAction(nameof(Get), new { id = u.Id }, u);
+            var a = await users.CreateAsync(req, ct);
+            return CreatedAtAction(nameof(Get), new { id = a.Id }, a);
         }
 
-        [HttpPut("{id}")] public Task<UserDto> Update(string id, UpdateUserRequest req, CancellationToken ct) => users.UpdateAsync(id, req, ct);
-        [HttpPost("{id}/activate")] public Task<UserDto> Activate(string id, CancellationToken ct) => users.SetActiveAsync(id, true, ct);
-        [HttpPost("{id}/deactivate")] public Task<UserDto> Deactivate(string id, CancellationToken ct) => users.SetActiveAsync(id, false, ct);
-        [HttpPost("{id}/resend-invitation")] public Task<UserDto> Resend(string id, CancellationToken ct) => users.ResendInvitationAsync(id, ct);
+        [HttpPut("{id}")] public Task<AccountDto> Update(string id, AccountRequest req, CancellationToken ct) => users.UpdateAsync(id, req, ct);
+        [HttpPost("{id}/activate")] public Task<AccountDto> Activate(string id, CancellationToken ct) => users.SetActiveAsync(id, true, ct);
+        [HttpPost("{id}/deactivate")] public Task<AccountDto> Deactivate(string id, CancellationToken ct) => users.SetActiveAsync(id, false, ct);
+
+        /// <summary>Sets a new password chosen by the administrator; all sessions of that user are revoked.</summary>
+        [HttpPost("{id}/reset-password")]
+        public async Task<IActionResult> ResetPassword(string id, AdminResetPasswordRequest req, CancellationToken ct) { await users.ResetPasswordAsync(id, req.NewPassword, ct); return NoContent(); }
+
+        /// <summary>Deletes the login and its employee/driver record (409 if the account has history – deactivate instead).</summary>
         [HttpDelete("{id}")] public async Task<IActionResult> Delete(string id, CancellationToken ct) { await users.DeleteAsync(id, ct); return NoContent(); }
     }
 
@@ -54,15 +62,20 @@ namespace Eva_Transport_API.Controllers
         [HttpGet] public Task<PagedResult<EmployeeDto>> List([FromQuery] EmployeeQuery q, CancellationToken ct) => employees.ListAsync(q, ct);
         [HttpGet("{id:int}")] public Task<EmployeeDto> Get(int id, CancellationToken ct) => employees.GetAsync(id, ct);
 
-        [HttpPost, Authorize(Roles = Roles.AdminOrSupervisor)]
+        /// <summary>Adds an employee AND their login (email + password required).</summary>
+        [HttpPost, Authorize(Roles = Roles.Admin)]
         public async Task<ActionResult<EmployeeDto>> Create(EmployeeRequest req, CancellationToken ct)
         {
             var e = await employees.CreateAsync(req, ct);
             return CreatedAtAction(nameof(Get), new { id = e.Id }, e);
         }
 
-        [HttpPut("{id:int}"), Authorize(Roles = Roles.AdminOrSupervisor)] public Task<EmployeeDto> Update(int id, EmployeeRequest req, CancellationToken ct) => employees.UpdateAsync(id, req, ct);
-        [HttpDelete("{id:int}"), Authorize(Roles = Roles.AdminOrSupervisor)] public async Task<IActionResult> Delete(int id, CancellationToken ct) { await employees.DeleteAsync(id, ct); return NoContent(); }
+        [HttpPut("{id:int}"), Authorize(Roles = Roles.Admin)] public Task<EmployeeDto> Update(int id, EmployeeRequest req, CancellationToken ct) => employees.UpdateAsync(id, req, ct);
+        [HttpDelete("{id:int}"), Authorize(Roles = Roles.Admin)] public async Task<IActionResult> Delete(int id, CancellationToken ct) { await employees.DeleteAsync(id, ct); return NoContent(); }
+
+        /// <summary>Gives an existing employee without a login (created before logins were mandatory) an email + password.</summary>
+        [HttpPost("{id:int}/login"), Authorize(Roles = Roles.Admin)]
+        public Task<AccountDto> CreateLogin(int id, CreateLoginRequest req, [FromServices] IUserService users, CancellationToken ct) => users.CreateLoginForRecordAsync(Roles.Employee, id, req, ct);
     }
 
     public abstract class VehicleControllerBase(IVehicleService vehicles, VehicleType type) : ControllerBase
@@ -101,6 +114,11 @@ namespace Eva_Transport_API.Controllers
 
         [HttpPut("{id:int}"), Authorize(Roles = Roles.Admin)] public Task<DriverDto> Update(int id, DriverRequest req, CancellationToken ct) => drivers.UpdateAsync(type, id, req, ct);
         [HttpDelete("{id:int}"), Authorize(Roles = Roles.Admin)] public async Task<IActionResult> Delete(int id, CancellationToken ct) { await drivers.DeleteAsync(type, id, ct); return NoContent(); }
+
+        /// <summary>Gives an existing driver record without a login an email + password.</summary>
+        [HttpPost("{id:int}/login"), Authorize(Roles = Roles.Admin)]
+        public Task<AccountDto> CreateLogin(int id, CreateLoginRequest req, [FromServices] IUserService users, CancellationToken ct)
+            => users.CreateLoginForRecordAsync(type == VehicleType.Bus ? Roles.BusDriver : Roles.TruckDriver, id, req, ct);
     }
 
     [ApiController, Route("api/bus-drivers"), Authorize(Roles = Roles.Admin + "," + Roles.Supervisor + "," + Roles.BusDriver)]

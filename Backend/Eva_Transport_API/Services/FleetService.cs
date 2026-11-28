@@ -99,18 +99,18 @@ namespace Eva_Transport_API.Services
             if (type == VehicleType.Bus)
             {
                 if (await db.Buses.AnyAsync(b => b.PlateNumber == plate, ct)) throw new ConflictException("A bus with this plate number already exists.");
-                var drivers = await LoadBusDrivers(req.DriverIds, companyId, ct);
-                var bus = new Bus { PlateNumber = plate, Capacity = req.Capacity, Status = req.IsActive, Model = req.Model?.Trim(), CompanyId = companyId, busDrivers = drivers };
+                var bus = new Bus { PlateNumber = plate, Capacity = req.Capacity, Status = req.IsActive, Model = req.Model?.Trim(), CompanyId = companyId };
                 db.Buses.Add(bus);
+                await SetBusDriverAsync(bus, req.DriverIds, req.ReassignDriver, ct);
                 await db.SaveChangesAsync(ct);
                 id = bus.Id;
             }
             else
             {
                 if (await db.Trucks.AnyAsync(b => b.PlateNumber == plate, ct)) throw new ConflictException("A truck with this plate number already exists.");
-                var drivers = await LoadTruckDrivers(req.DriverIds, companyId, ct);
-                var truck = new Truck { PlateNumber = plate, Capacity = req.Capacity, Status = req.IsActive, Model = req.Model?.Trim(), CompanyId = companyId, truckDrivers = drivers };
+                var truck = new Truck { PlateNumber = plate, Capacity = req.Capacity, Status = req.IsActive, Model = req.Model?.Trim(), CompanyId = companyId };
                 db.Trucks.Add(truck);
+                await SetTruckDriverAsync(truck, req.DriverIds, req.ReassignDriver, ct);
                 await db.SaveChangesAsync(ct);
                 id = truck.Id;
             }
@@ -128,9 +128,7 @@ namespace Eva_Transport_API.Services
                 if (req.CompanyId.HasValue && req.CompanyId != bus.CompanyId) throw new BadRequestException("Vehicles cannot be moved between companies.");
                 if (await db.Buses.AnyAsync(b => b.PlateNumber == plate && b.Id != id, ct)) throw new ConflictException("A bus with this plate number already exists.");
                 bus.PlateNumber = plate; bus.Capacity = req.Capacity; bus.Status = req.IsActive; bus.Model = req.Model?.Trim();
-                var drivers = await LoadBusDrivers(req.DriverIds, bus.CompanyId, ct);
-                bus.busDrivers!.Clear();
-                foreach (var d in drivers) bus.busDrivers.Add(d);
+                await SetBusDriverAsync(bus, req.DriverIds, req.ReassignDriver, ct);
             }
             else
             {
@@ -139,9 +137,7 @@ namespace Eva_Transport_API.Services
                 if (req.CompanyId.HasValue && req.CompanyId != truck.CompanyId) throw new BadRequestException("Vehicles cannot be moved between companies.");
                 if (await db.Trucks.AnyAsync(b => b.PlateNumber == plate && b.Id != id, ct)) throw new ConflictException("A truck with this plate number already exists.");
                 truck.PlateNumber = plate; truck.Capacity = req.Capacity; truck.Status = req.IsActive; truck.Model = req.Model?.Trim();
-                var drivers = await LoadTruckDrivers(req.DriverIds, truck.CompanyId, ct);
-                truck.truckDrivers!.Clear();
-                foreach (var d in drivers) truck.truckDrivers.Add(d);
+                await SetTruckDriverAsync(truck, req.DriverIds, req.ReassignDriver, ct);
             }
             await db.SaveChangesAsync(ct);
             return await GetAsync(type, id, ct);
@@ -183,22 +179,43 @@ namespace Eva_Transport_API.Services
 
         private static string NormalizePlate(string plate) => plate.Trim().ToUpperInvariant();
 
-        private async Task<List<BusDriver>> LoadBusDrivers(List<int> ids, int companyId, CancellationToken ct)
+        // One driver per vehicle and one vehicle per driver. Moving a driver or replacing one needs confirmation (409 vehicle_assigned).
+        private async Task SetBusDriverAsync(Bus vehicle, List<int> ids, bool reassign, CancellationToken ct)
         {
             var distinct = ids.Distinct().ToList();
-            var drivers = await db.BusDrivers.Where(d => distinct.Contains(d.Id)).ToListAsync(ct);
-            if (drivers.Count != distinct.Count) throw new BadRequestException("One or more drivers were not found.");
-            if (drivers.Any(d => d.CompanyId != companyId)) throw new BadRequestException("Drivers must belong to the same company as the vehicle.");
-            return drivers;
+            if (distinct.Count > 1) throw new FieldException("DriverIds", "A vehicle can have only one driver.");
+            vehicle.busDrivers ??= new List<BusDriver>();
+            if (distinct.Count == 0) { vehicle.busDrivers.Clear(); return; }
+            var d = await db.BusDrivers.Include(x => x.buses).FirstOrDefaultAsync(x => x.Id == distinct[0], ct) ?? throw new FieldException("DriverIds", "Driver not found.");
+            if (d.CompanyId != vehicle.CompanyId) throw new FieldException("DriverIds", "The driver must belong to the same company as the vehicle.");
+            var replaced = vehicle.busDrivers.Where(x => x.Id != d.Id).ToList();
+            var otherVehicles = d.buses!.Where(b => !ReferenceEquals(b, vehicle) && (vehicle.Id == 0 || b.Id != vehicle.Id)).ToList();
+            if ((replaced.Count > 0 || otherVehicles.Count > 0) && !reassign)
+                throw otherVehicles.Count > 0
+                    ? new VehicleAssignedException(otherVehicles[0].PlateNumber, $"{d.Name} already drives {otherVehicles[0].PlateNumber}. Move the driver to this bus?")
+                    : new VehicleAssignedException(replaced[0].Name, $"This vehicle is assigned to {replaced[0].Name}. Assign {d.Name} instead?");
+            foreach (var b in otherVehicles) d.buses!.Remove(b);
+            vehicle.busDrivers.Clear();
+            vehicle.busDrivers.Add(d);
         }
 
-        private async Task<List<TruckDriver>> LoadTruckDrivers(List<int> ids, int companyId, CancellationToken ct)
+        private async Task SetTruckDriverAsync(Truck vehicle, List<int> ids, bool reassign, CancellationToken ct)
         {
             var distinct = ids.Distinct().ToList();
-            var drivers = await db.TruckDrivers.Where(d => distinct.Contains(d.Id)).ToListAsync(ct);
-            if (drivers.Count != distinct.Count) throw new BadRequestException("One or more drivers were not found.");
-            if (drivers.Any(d => d.CompanyId != companyId)) throw new BadRequestException("Drivers must belong to the same company as the vehicle.");
-            return drivers;
+            if (distinct.Count > 1) throw new FieldException("DriverIds", "A vehicle can have only one driver.");
+            vehicle.truckDrivers ??= new List<TruckDriver>();
+            if (distinct.Count == 0) { vehicle.truckDrivers.Clear(); return; }
+            var d = await db.TruckDrivers.Include(x => x.trucks).FirstOrDefaultAsync(x => x.Id == distinct[0], ct) ?? throw new FieldException("DriverIds", "Driver not found.");
+            if (d.CompanyId != vehicle.CompanyId) throw new FieldException("DriverIds", "The driver must belong to the same company as the vehicle.");
+            var replaced = vehicle.truckDrivers.Where(x => x.Id != d.Id).ToList();
+            var otherVehicles = d.trucks!.Where(b => !ReferenceEquals(b, vehicle) && (vehicle.Id == 0 || b.Id != vehicle.Id)).ToList();
+            if ((replaced.Count > 0 || otherVehicles.Count > 0) && !reassign)
+                throw otherVehicles.Count > 0
+                    ? new VehicleAssignedException(otherVehicles[0].PlateNumber, $"{d.Name} already drives {otherVehicles[0].PlateNumber}. Move the driver to this truck?")
+                    : new VehicleAssignedException(replaced[0].Name, $"This vehicle is assigned to {replaced[0].Name}. Assign {d.Name} instead?");
+            foreach (var b in otherVehicles) d.trucks!.Remove(b);
+            vehicle.truckDrivers.Clear();
+            vehicle.truckDrivers.Add(d);
         }
     }
 
@@ -211,15 +228,17 @@ namespace Eva_Transport_API.Services
         Task DeleteAsync(VehicleType type, int id, CancellationToken ct = default);
     }
 
-    public sealed class DriverService(AppDbContext db, ICurrentUser me) : IDriverService
+    public sealed class DriverService(AppDbContext db, ICurrentUser me, IUserService accounts) : IDriverService
     {
         internal static IQueryable<DriverDto> ProjectBus(IQueryable<BusDriver> q, AppDbContext db) => q.Select(d => new DriverDto(
             d.Id, d.Name, d.Type, d.LicenseNumber, d.Phone, d.Email, d.Status, d.CompanyId, d.company != null ? d.company.Name : null,
-            d.buses!.Select(b => new VehicleRef(b.Id, b.PlateNumber)).ToList(), db.Users.Any(u => u.BusDriverId == d.Id)));
+            d.buses!.Select(b => new VehicleRef(b.Id, b.PlateNumber)).ToList(), db.Users.Any(u => u.BusDriverId == d.Id),
+            db.Users.Where(u => u.BusDriverId == d.Id).Select(u => u.Id).FirstOrDefault()));
 
         internal static IQueryable<DriverDto> ProjectTruck(IQueryable<TruckDriver> q, AppDbContext db) => q.Select(d => new DriverDto(
             d.Id, d.Name, d.Type, d.LicenseNumber, d.Phone, d.Email, d.Status, d.CompanyId, d.company != null ? d.company.Name : null,
-            d.trucks!.Select(b => new VehicleRef(b.Id, b.PlateNumber)).ToList(), db.Users.Any(u => u.TruckDriverId == d.Id)));
+            d.trucks!.Select(b => new VehicleRef(b.Id, b.PlateNumber)).ToList(), db.Users.Any(u => u.TruckDriverId == d.Id),
+            db.Users.Where(u => u.TruckDriverId == d.Id).Select(u => u.Id).FirstOrDefault()));
 
         private IQueryable<BusDriver> VisibleBus()
         {
@@ -271,35 +290,38 @@ namespace Eva_Transport_API.Services
             return dto ?? throw new NotFoundException("Driver not found.");
         }
 
+        /// <summary>Every new driver gets a login: account + driver record + vehicle are created in one transaction.</summary>
         public async Task<DriverDto> CreateAsync(VehicleType type, DriverRequest req, CancellationToken ct = default)
         {
-            var companyId = me.RequireWriteCompany(req.CompanyId);
-            if (!await db.Companies.AnyAsync(c => c.Id == companyId, ct)) throw new BadRequestException("Company not found.");
-            var license = req.LicenseNumber.Trim().ToUpperInvariant();
-            int id;
-            if (type == VehicleType.Bus)
-            {
-                if (await db.BusDrivers.AnyAsync(d => d.LicenseNumber == license, ct)) throw new ConflictException("A bus driver with this licence number already exists.");
-                var d = new BusDriver { CompanyId = companyId, LicenseNumber = license };
-                Apply(d, req);
-                db.BusDrivers.Add(d);
-                await db.SaveChangesAsync(ct);
-                id = d.Id;
-            }
-            else
-            {
-                if (await db.TruckDrivers.AnyAsync(d => d.LicenseNumber == license, ct)) throw new ConflictException("A truck driver with this licence number already exists.");
-                var d = new TruckDriver { CompanyId = companyId, LicenseNumber = license };
-                Apply(d, req);
-                db.TruckDrivers.Add(d);
-                await db.SaveChangesAsync(ct);
-                id = d.Id;
-            }
-            return await GetAsync(type, id, ct);
+            if (string.IsNullOrWhiteSpace(req.Email)) throw new FieldException("Email", "An email (the login) is required for new drivers.");
+            if (string.IsNullOrWhiteSpace(req.Password)) throw new FieldException("Password", "A password is required for new drivers.");
+            var account = await accounts.CreateAsync(ToAccount(type, req, req.CompanyId), ct);
+            return await GetAsync(type, (type == VehicleType.Bus ? account.BusDriverId : account.TruckDriverId)!.Value, ct);
         }
+
+        private static string RoleOf(VehicleType type) => type == VehicleType.Bus ? Roles.BusDriver : Roles.TruckDriver;
+
+        private static AccountRequest ToAccount(VehicleType type, DriverRequest r, int? companyId) => new()
+        {
+            Role = RoleOf(type), FullName = r.Name, Email = r.Email ?? "", Password = r.Password, PhoneNumber = r.Phone,
+            CompanyId = companyId, IsActive = r.IsActive, LicenseType = r.Type, LicenseNumber = r.LicenseNumber,
+            VehicleId = r.VehicleId, ReassignVehicle = r.ReassignVehicle
+        };
 
         public async Task<DriverDto> UpdateAsync(VehicleType type, int id, DriverRequest req, CancellationToken ct = default)
         {
+            // Drivers with a login are edited through their account (fields, email, vehicle, active - one place).
+            if (await accounts.UserIdForRecordAsync(RoleOf(type), id, ct) is { } userId)
+            {
+                var companyId = type == VehicleType.Bus
+                    ? await db.BusDrivers.Where(x => x.Id == id).Select(x => (int?)x.CompanyId).FirstOrDefaultAsync(ct)
+                    : await db.TruckDrivers.Where(x => x.Id == id).Select(x => (int?)x.CompanyId).FirstOrDefaultAsync(ct);
+                me.EnsureCompany(companyId ?? throw new NotFoundException("Driver not found."));
+                var update = ToAccount(type, req, req.CompanyId ?? companyId);
+                if (string.IsNullOrWhiteSpace(update.Email)) update.Email = (await accounts.GetAsync(userId, ct)).Email;
+                await accounts.UpdateAsync(userId, update, ct);
+                return await GetAsync(type, id, ct);
+            }
             var license = req.LicenseNumber.Trim().ToUpperInvariant();
             if (type == VehicleType.Bus)
             {
@@ -320,17 +342,19 @@ namespace Eva_Transport_API.Services
                 Apply(d, req);
             }
             await db.SaveChangesAsync(ct);
+            await accounts.AssignVehicleAsync(RoleOf(type), id, req.VehicleId, req.ReassignVehicle, ct);
             return await GetAsync(type, id, ct);
         }
 
         public async Task DeleteAsync(VehicleType type, int id, CancellationToken ct = default)
         {
+            // Deleting a driver also deletes their login (409 if the account has history - deactivate instead).
+            if (await accounts.UserIdForRecordAsync(RoleOf(type), id, ct) is { } userId) { await accounts.DeleteAsync(userId, ct); return; }
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             if (type == VehicleType.Bus)
             {
                 var d = await db.BusDrivers.FindAsync([id], ct) ?? throw new NotFoundException("Driver not found.");
                 me.EnsureCompany(d.CompanyId);
-                if (await db.Users.AnyAsync(u => u.BusDriverId == id, ct)) throw new ConflictException("This driver is linked to a user account. Delete or relink the account first.");
                 await db.BusTrips.Where(t => t.BusDriverId == id).ExecuteUpdateAsync(s => s.SetProperty(t => t.BusDriverId, (int?)null), ct);
                 db.BusDrivers.Remove(d);
             }
@@ -338,7 +362,6 @@ namespace Eva_Transport_API.Services
             {
                 var d = await db.TruckDrivers.FindAsync([id], ct) ?? throw new NotFoundException("Driver not found.");
                 me.EnsureCompany(d.CompanyId);
-                if (await db.Users.AnyAsync(u => u.TruckDriverId == id, ct)) throw new ConflictException("This driver is linked to a user account. Delete or relink the account first.");
                 await db.TruckTrips.Where(t => t.TruckDriverId == id).ExecuteUpdateAsync(s => s.SetProperty(t => t.TruckDriverId, (int?)null), ct);
                 db.TruckDrivers.Remove(d);
             }

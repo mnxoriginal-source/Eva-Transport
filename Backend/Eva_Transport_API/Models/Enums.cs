@@ -9,6 +9,10 @@ namespace Eva_Transport_API.Models
         public const string Employee = "Employee";
 
         public static readonly string[] All = [Admin, Supervisor, BusDriver, TruckDriver, Employee];
+
+        /// <summary>Roles that can be given to accounts. Supervisor was merged into Admin by the owner (2026-11-28);
+        /// the role and its company-scoped permissions remain only for legacy accounts (none exist).</summary>
+        public static readonly string[] Assignable = [Admin, BusDriver, TruckDriver, Employee];
         public const string AdminOrSupervisor = Admin + "," + Supervisor;
         public const string Drivers = BusDriver + "," + TruckDriver;
     }

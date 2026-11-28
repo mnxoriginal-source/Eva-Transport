@@ -1,6 +1,7 @@
 using Eva_Transport_API.Data;
 using Eva_Transport_API.DTOs;
 using Eva_Transport_API.Infrastructure;
+using Eva_Transport_API.Models;
 using Eva_Transport_API.Models.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
@@ -50,11 +51,8 @@ namespace Eva_Transport_API.Services
         Task ForgotPasswordAsync(string email, CancellationToken ct = default);
         Task ResetPasswordAsync(ResetPasswordRequest req, CancellationToken ct = default);
         Task<AuthResult> ChangePasswordAsync(string userId, ChangePasswordRequest req, string? ip, CancellationToken ct = default);
-        Task<InvitationInfoDto> GetInvitationAsync(string token, CancellationToken ct = default);
-        Task AcceptInvitationAsync(AcceptInvitationRequest req, CancellationToken ct = default);
         Task<MeDto> GetMeAsync(string userId, CancellationToken ct = default);
         Task<MeDto> UpdateProfileAsync(string userId, UpdateProfileRequest req, CancellationToken ct = default);
-        Task<(string Token, DateTime ExpiresAt)> CreateInvitationAsync(ApplicationUser user, string? createdBy, CancellationToken ct = default);
     }
 
     public sealed class AuthService(
@@ -166,79 +164,36 @@ namespace Eva_Transport_API.Services
         public async Task<AuthResult> ChangePasswordAsync(string userId, ChangePasswordRequest req, string? ip, CancellationToken ct = default)
         {
             var user = await users.FindByIdAsync(userId) ?? throw new NotFoundException();
+            // Profiles are read-only for non-admins. The one exception: replacing the password the administrator gave them.
+            var isAdmin = await users.IsInRoleAsync(user, Roles.Admin);
+            var mustChange = await MustChangePasswordAsync(user);
+            if (!isAdmin && !mustChange) throw new ForbiddenException("Only the administrator can change your password. Ask your administrator to reset it.");
+            if (req.CurrentPassword == req.NewPassword) throw new FieldException("NewPassword", "Choose a password that is different from the current one.");
             var result = await users.ChangePasswordAsync(user, req.CurrentPassword, req.NewPassword);
             if (!result.Succeeded)
             {
-                if (result.Errors.Any(e => e.Code == "PasswordMismatch")) throw new BadRequestException("Current password is incorrect.");
-                throw new BadRequestException(string.Join(" ", result.Errors.Select(e => e.Description)));
+                if (result.Errors.Any(e => e.Code == "PasswordMismatch")) throw new FieldException("CurrentPassword", "Current password is incorrect.");
+                throw new FieldException("NewPassword", string.Join(" ", result.Errors.Select(e => e.Description)));
             }
+            if (mustChange)
+                await users.RemoveClaimsAsync(user, (await users.GetClaimsAsync(user)).Where(c => c.Type == EvaClaims.MustChangePasswordUserClaim));
             await RevokeAllAsync(user.Id, "Password changed", ct);
             try { await emails.SendPasswordChangedAsync(user.Email!, user.FullName, ct); }
             catch (Exception ex) { logger.LogWarning(ex, "Password-changed email failed for {UserId}", user.Id); }
             return await IssueAsync(user, ip, ct);
         }
 
-        public async Task<(string Token, DateTime ExpiresAt)> CreateInvitationAsync(ApplicationUser user, string? createdBy, CancellationToken ct = default)
-        {
-            var now = DateTime.UtcNow;
-            await db.AccountInvitations.Where(i => i.UserId == user.Id && i.AcceptedAt == null && i.RevokedAt == null)
-                .ExecuteUpdateAsync(s => s.SetProperty(i => i.RevokedAt, now), ct);
-            var token = tokens.CreateOpaqueToken();
-            var expires = now.AddHours(app.Value.InvitationExpiryHours);
-            db.AccountInvitations.Add(new AccountInvitation
-            {
-                UserId = user.Id, TokenHash = TokenHasher.Hash(token), ExpiresAt = expires, CreatedByUserId = createdBy
-            });
-            await db.SaveChangesAsync(ct);
-            await emails.SendInvitationAsync(user.Email!, user.FullName, token, expires, ct);
-            return (token, expires);
-        }
-
-        public async Task<InvitationInfoDto> GetInvitationAsync(string token, CancellationToken ct = default)
-        {
-            var inv = await FindValidInvitation(token, ct);
-            var role = (await users.GetRolesAsync(inv.user!)).FirstOrDefault() ?? string.Empty;
-            var companyName = inv.user!.CompanyId is null ? null
-                : await db.Companies.Where(c => c.Id == inv.user.CompanyId).Select(c => c.Name).FirstOrDefaultAsync(ct);
-            return new InvitationInfoDto(inv.user.FullName, inv.user.Email!, role, companyName, inv.ExpiresAt);
-        }
-
-        public async Task AcceptInvitationAsync(AcceptInvitationRequest req, CancellationToken ct = default)
-        {
-            var inv = await FindValidInvitation(req.Token, ct);
-            var user = inv.user!;
-            if (await users.HasPasswordAsync(user)) throw new BadRequestException("This invitation has already been used.");
-
-            var result = await users.AddPasswordAsync(user, req.Password);
-            if (!result.Succeeded) throw new BadRequestException(string.Join(" ", result.Errors.Select(e => e.Description)));
-
-            user.EmailConfirmed = true; // possession of the emailed link proves the address
-            await users.UpdateAsync(user);
-            inv.AcceptedAt = DateTime.UtcNow;
-            await db.SaveChangesAsync(ct);
-            statusCache.Invalidate(user.Id);
-            logger.LogInformation("Invitation accepted by user {UserId}", user.Id);
-        }
-
-        private async Task<AccountInvitation> FindValidInvitation(string token, CancellationToken ct)
-        {
-            var hash = TokenHasher.Hash(token);
-            var inv = await db.AccountInvitations.Include(i => i.user).FirstOrDefaultAsync(i => i.TokenHash == hash, ct);
-            if (inv is null || inv.user is null || inv.RevokedAt is not null || inv.AcceptedAt is not null || inv.ExpiresAt <= DateTime.UtcNow || !inv.user.IsActive)
-                throw new BadRequestException("This invitation link is invalid or has expired. Ask your administrator to resend it.");
-            return inv;
-        }
-
         public async Task<MeDto> GetMeAsync(string userId, CancellationToken ct = default)
         {
             var user = await db.Users.AsNoTracking().Include(u => u.company).FirstOrDefaultAsync(u => u.Id == userId, ct) ?? throw new NotFoundException();
             var role = (await users.GetRolesAsync(user)).FirstOrDefault() ?? string.Empty;
-            return ToMe(user, role);
+            return ToMe(user, role, mustChangePassword: await MustChangePasswordAsync(user));
         }
 
         public async Task<MeDto> UpdateProfileAsync(string userId, UpdateProfileRequest req, CancellationToken ct = default)
         {
             var user = await users.FindByIdAsync(userId) ?? throw new NotFoundException();
+            if (!await users.IsInRoleAsync(user, Roles.Admin)) throw new ForbiddenException("Only the administrator can change these details.");
             user.FullName = req.FullName.Trim();
             user.PhoneNumber = string.IsNullOrWhiteSpace(req.PhoneNumber) ? null : req.PhoneNumber.Trim();
             var r = await users.UpdateAsync(user);
@@ -250,7 +205,8 @@ namespace Eva_Transport_API.Services
         {
             var role = (await users.GetRolesAsync(user)).FirstOrDefault()
                 ?? throw new UnauthorizedException("Account has no role assigned. Contact your administrator.");
-            var (access, expires) = tokens.CreateAccessToken(user, role);
+            var mustChange = await MustChangePasswordAsync(user);
+            var (access, expires) = tokens.CreateAccessToken(user, role, mustChange);
             var refresh = tokens.CreateOpaqueToken();
             var refreshExpires = DateTime.UtcNow.AddDays(jwt.Value.RefreshTokenDays);
             db.RefreshTokens.Add(new RefreshToken
@@ -262,10 +218,13 @@ namespace Eva_Transport_API.Services
 
             var companyName = user.CompanyId is null ? null
                 : await db.Companies.Where(c => c.Id == user.CompanyId).Select(c => c.Name).FirstOrDefaultAsync(ct);
-            return new AuthResult(new AuthResponse(access, expires, ToMe(user, role, companyName)), refresh, refreshExpires);
+            return new AuthResult(new AuthResponse(access, expires, ToMe(user, role, companyName, mustChange)), refresh, refreshExpires);
         }
 
-        public static MeDto ToMe(ApplicationUser u, string role, string? companyName = null) => new(u.Id, u.FullName, u.Email ?? string.Empty, role, u.IsActive,
-            u.CompanyId, companyName ?? u.company?.Name, u.EmployeeId, u.BusDriverId, u.TruckDriverId, u.PhoneNumber, u.CreatedAt, u.LastLoginAt);
+        private async Task<bool> MustChangePasswordAsync(ApplicationUser user)
+            => (await users.GetClaimsAsync(user)).Any(c => c.Type == EvaClaims.MustChangePasswordUserClaim);
+
+        public static MeDto ToMe(ApplicationUser u, string role, string? companyName = null, bool mustChangePassword = false) => new(u.Id, u.FullName, u.Email ?? string.Empty, role, u.IsActive,
+            u.CompanyId, companyName ?? u.company?.Name, u.EmployeeId, u.BusDriverId, u.TruckDriverId, u.PhoneNumber, u.CreatedAt, u.LastLoginAt, mustChangePassword);
     }
 }

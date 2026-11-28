@@ -11,7 +11,9 @@ Base URL: `http://localhost:5017` (dev). Interactive docs: `/swagger` (Developme
 - **Enums** are strings. Dates are ISO-8601 UTC (`…Z`).
 - **Company isolation**: Admin is global (may pass `companyId` filters). Every other role is restricted server-side to its own company; writing data for another company returns 403.
 
-Roles: `Admin`, `Supervisor`, `BusDriver`, `TruckDriver`, `Employee`.
+Roles: `Admin`, `BusDriver`, `TruckDriver`, `Employee`. (`Supervisor` exists only for legacy accounts; it can no longer be created or assigned.)
+
+**First-login gate**: accounts created or reset by the administrator carry the JWT claim `pwd_change=true`. While it is present every endpoint except `GET /api/auth/me`, `POST /api/auth/change-password`, `/login`, `/refresh`, `/logout`, `/logout-all` (and the SignalR hub) returns **403** with `{ "code": "password_change_required" }`.
 
 ## Authentication — `/api/auth`
 
@@ -21,13 +23,11 @@ Roles: `Admin`, `Supervisor`, `BusDriver`, `TruckDriver`, `Employee`.
 | POST | `/refresh` | anonymous (cookie) | Rotates the refresh token, returns a new `AuthResponse`. Non-browser clients may send `{ refreshToken }`. Re-use of an old token revokes all sessions. |
 | POST | `/logout` | anonymous (cookie) | Revokes the current refresh token, clears the cookie. 204 |
 | POST | `/logout-all` | any | Revokes every session of the user. 204 |
-| POST | `/forgot-password` | anonymous, rate-limited | `{ email }` → always 202 (no account enumeration); emails a reset link. |
+| POST | `/forgot-password` | anonymous, rate-limited | `{ email }` → always 202 (no account enumeration); emails a reset link. Not offered in the UI while email is not configured – the administrator resets passwords. |
 | POST | `/reset-password` | anonymous, rate-limited | `{ userId, token, newPassword }` → 204; revokes all sessions. |
-| POST | `/change-password` | any | `{ currentPassword, newPassword }` → new `AuthResponse`; other sessions revoked. |
-| POST | `/invitations/validate` | anonymous | `{ token }` → `{ fullName, email, role, companyName, expiresAt }` |
-| POST | `/invitations/accept` | anonymous | `{ token, password }` → 204. Single use; confirms the email. |
-| GET | `/me` | any | `MeDto` |
-| PUT | `/me` | any | `{ fullName, phoneNumber }` |
+| POST | `/change-password` | Admin; other roles only while they must change the administrator's password | `{ currentPassword, newPassword }` → new `AuthResponse` (claim removed); other sessions revoked. The new password must differ from the current one. Otherwise 403. |
+| GET | `/me` | any | `MeDto` (includes `mustChangePassword`) |
+| PUT | `/me` | Admin only (others 403 – profiles are read-only) | `{ fullName, phoneNumber }` |
 
 Password policy: ≥ 8 chars, upper-case, lower-case, digit. **There is no registration endpoint.**
 
@@ -39,18 +39,20 @@ Password policy: ≥ 8 chars, upper-case, lower-case, digit. **There is no regis
 ## Users — `/api/users` (Admin)
 | GET `/` | filters `companyId, role, isActive`; sort `name, email, createdAt, lastLoginAt` |
 |---|---|
-| GET `/{id}` | `UserDto` (includes `invitationPending`, `invitationExpiresAt`) |
-| POST `/` | `{ fullName, email, role, companyId?, employeeId?, busDriverId?, truckDriverId?, phoneNumber? }` → 201. Creates the account **without a password** and emails an invitation. Rules: non-admin roles need a company; Employee→employeeId, BusDriver→busDriverId, TruckDriver→truckDriverId required, record must be in the same company and not linked to another account. |
-| PUT `/{id}` | same fields minus email; role/company/link changes revoke the user's sessions |
-| POST `/{id}/activate`, `/{id}/deactivate` | deactivation revokes sessions immediately |
-| POST `/{id}/resend-invitation` | revokes the previous link |
-| DELETE `/{id}` | 409 if the account has history (deactivate instead) |
+| GET `/{id}` | `AccountDto` – the login plus its employee/driver record and assigned vehicle |
+| POST `/` | `AccountRequest { role, fullName, email, password, phoneNumber?, companyId?, isActive, department?, pickupLocation?, pickupLatitude?, pickupLongitude?, licenseType?, licenseNumber?, vehicleId?, reassignVehicle }` → 201 `AccountDto`. In **one transaction** creates the Identity user (email confirmed, password hashed, role), the Employee/BusDriver/TruckDriver record and the vehicle assignment. Non-admins must change the password at first sign-in. Duplicate email → 409 with `errors.Email`; duplicate licence → 409 with `errors.LicenseNumber`. Vehicle already driven by someone else → 409 `{ code: "vehicle_assigned", assignedTo }`; resend with `reassignVehicle: true` to move it. |
+| PUT `/{id}` | same fields (password ignored, role cannot change); email change signs the user out everywhere |
+| POST `/{id}/activate`, `/{id}/deactivate` | also (de)activates the employee/driver record; deactivation revokes sessions immediately |
+| POST `/{id}/reset-password` | `{ newPassword }` → 204. Sessions revoked; non-admins must change it at next sign-in. |
+| DELETE `/{id}` | removes the login **and** its record; 409 if the account has history (deactivate instead) |
+
+Employees (`/api/employees`) and drivers (`/api/bus-drivers`, `/api/truck-drivers`) accept `email` + `password` on POST (required) and use the same service, so they create the login too. Drivers also accept `vehicleId` / `reassignVehicle`. `POST /{id}/login` `{ email, password }` gives an older record without a login one. Vehicle PUT/POST accept at most one `driverIds` entry and `reassignDriver`.
 
 ## Companies — `/api/companies`
 GET list/detail: everyone (non-admins only see their own company). POST/PUT/DELETE: Admin. `{ name, address, phone, email?, isActive }`. Name is unique. **DELETE removes the company and all its data** (fleet, drivers, employees, trips, GPS history, reports, attachments, maintenance, conversations, accounts) in one transaction.
 
 ## Employees — `/api/employees`
-GET: Admin, Supervisor (company), BusDriver (employees on their trips), Employee (self). POST/PUT/DELETE: Admin, Supervisor.
+GET: Admin, Supervisor (company), BusDriver (employees on their trips), Employee (self). POST/PUT/DELETE: Admin (they create/edit the login too).
 Body: `{ name, phone, email?, department?, isActive, pickupLocation, pickupLatitude?, pickupLongitude?, companyId? }`. Filters: `companyId, isActive, department`. Delete returns 409 while an account is linked.
 
 ## Vehicles — `/api/buses`, `/api/trucks`

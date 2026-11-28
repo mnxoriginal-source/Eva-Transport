@@ -9,8 +9,8 @@ using Microsoft.Extensions.Options;
 namespace Eva_Transport_API.Controllers
 {
     /// <summary>
-    /// Authentication. There is intentionally NO registration endpoint: accounts are created by
-    /// administrators (UsersController) and activated through emailed invitations.
+    /// Authentication. There is intentionally NO registration endpoint: the administrator creates every
+    /// account with an email + password (UsersController); the person changes it at first sign-in.
     /// </summary>
     [ApiController]
     [Route("api/auth")]
@@ -84,18 +84,6 @@ namespace Eva_Transport_API.Controllers
             return result.Response;
         }
 
-        /// <summary>Validates an invitation token (sent in the body so it does not end up in URLs/logs).</summary>
-        [HttpPost("invitations/validate"), AllowAnonymous, EnableRateLimiting(RateLimits.Auth)]
-        public Task<InvitationInfoDto> ValidateInvitation(AcceptInvitationTokenRequest req, CancellationToken ct)
-            => auth.GetInvitationAsync(req.Token, ct);
-
-        [HttpPost("invitations/accept"), AllowAnonymous, EnableRateLimiting(RateLimits.Auth)]
-        public async Task<IActionResult> AcceptInvitation(AcceptInvitationRequest req, CancellationToken ct)
-        {
-            await auth.AcceptInvitationAsync(req, ct);
-            return NoContent();
-        }
-
         [HttpGet("me"), Authorize]
         public Task<MeDto> Me(CancellationToken ct) => auth.GetMeAsync(me.UserId, ct);
 
@@ -118,12 +106,6 @@ namespace Eva_Transport_API.Controllers
             Expires = expires,
             IsEssential = true
         };
-    }
-
-    public class AcceptInvitationTokenRequest
-    {
-        [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.StringLength(200)]
-        public string Token { get; set; } = string.Empty;
     }
 
     [ApiController]

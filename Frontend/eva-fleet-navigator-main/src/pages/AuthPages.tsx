@@ -8,7 +8,7 @@ import LanguageSwitcher from "@/components/LanguageSwitcher";
 import ThemeToggle from "@/components/ThemeToggle";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { api, errorMessage } from "@/lib/api";
-import type { InvitationInfoDto, SetupStatusDto } from "@/lib/types";
+import type { SetupStatusDto } from "@/lib/types";
 
 /** Shared shell matching the login page look. */
 export const AuthShell = ({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) => {
@@ -65,64 +65,6 @@ const usePasswordPair = () => {
     return "";
   };
   return { password, setPassword, confirm, setConfirm, validate };
-};
-
-/** /accept-invitation?token=… – the invited user sets their own password. */
-export const AcceptInvitationPage = () => {
-  const { t } = useLanguage();
-  const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const token = params.get("token") ?? "";
-  const [info, setInfo] = useState<InvitationInfoDto | null>(null);
-  const [error, setError] = useState("");
-  const [checking, setChecking] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
-  const pw = usePasswordPair();
-
-  useEffect(() => {
-    if (!token) { setError(t("auth.reset.invalidLink")); setChecking(false); return; }
-    api.post<InvitationInfoDto>("/api/auth/invitations/validate", { token }, { skipAuthRefresh: true })
-      .then(setInfo).catch((e) => setError(errorMessage(e))).finally(() => setChecking(false));
-  }, [token, t]);
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const v = pw.validate();
-    if (v) return setError(v);
-    setBusy(true);
-    setError("");
-    try {
-      await api.post("/api/auth/invitations/accept", { token, password: pw.password }, { skipAuthRefresh: true });
-      setDone(true);
-      setTimeout(() => navigate("/login"), 2500);
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <AuthShell title={t("auth.invite.title")} subtitle={t("auth.invite.desc")}>
-      {checking && <p className="text-sm text-muted-foreground"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />{t("auth.invite.checking")}</p>}
-      {done && <Done text={t("auth.invite.done")} />}
-      {!checking && !done && info && (
-        <form onSubmit={submit} className="space-y-5" noValidate>
-          <div className="text-sm p-3 rounded-lg bg-secondary/50">
-            <p className="font-medium">{info.fullName}</p>
-            <p className="text-xs text-muted-foreground">{info.email} · {info.role}{info.companyName ? ` · ${info.companyName}` : ""}</p>
-          </div>
-          <Field icon={Lock} type="password" autoComplete="new-password" placeholder={t("auth.newPassword")} value={pw.password} onChange={(e) => pw.setPassword(e.target.value)} />
-          <Field icon={Lock} type="password" autoComplete="new-password" placeholder={t("login.confirm")} value={pw.confirm} onChange={(e) => pw.setConfirm(e.target.value)} />
-          <p className="text-xs text-muted-foreground">{t("auth.passwordRules")}</p>
-          {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
-          <Submit busy={busy}>{t("auth.invite.activate")}</Submit>
-        </form>
-      )}
-      {!checking && !done && !info && error && <p className="text-sm text-destructive" role="alert">{error}</p>}
-    </AuthShell>
-  );
 };
 
 /** /reset-password?uid=…&token=… */

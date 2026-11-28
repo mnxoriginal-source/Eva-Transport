@@ -21,17 +21,24 @@ namespace Eva_Transport_API.Tests
             var s = new Scenario { Admin = await f.AdminAsync() };
             var tag = Guid.NewGuid().ToString("N")[..8];
             s.CompanyId = (await s.Admin.PostOk("/api/companies", new { name = "Company " + tag, address = "Cairo", phone = "0201234567" }, HttpStatusCode.Created)).Id();
-            s.BusDriverId = (await s.Admin.PostOk("/api/bus-drivers", new { name = "Bus Driver " + tag, type = "D", licenseNumber = "BL-" + tag, phone = "01000000001", companyId = s.CompanyId }, HttpStatusCode.Created)).Id();
-            s.TruckDriverId = (await s.Admin.PostOk("/api/truck-drivers", new { name = "Truck Driver " + tag, type = "C", licenseNumber = "TL-" + tag, phone = "01000000002", companyId = s.CompanyId }, HttpStatusCode.Created)).Id();
-            s.BusId = (await s.Admin.PostOk("/api/buses", new { plateNumber = "BUS-" + tag, capacity = 30, companyId = s.CompanyId, driverIds = new[] { s.BusDriverId } }, HttpStatusCode.Created)).Id();
-            s.TruckId = (await s.Admin.PostOk("/api/trucks", new { plateNumber = "TRK-" + tag, capacity = 5000, companyId = s.CompanyId, driverIds = new[] { s.TruckDriverId } }, HttpStatusCode.Created)).Id();
-            s.Employee1Id = (await s.Admin.PostOk("/api/employees", new { name = "Ahmed " + tag, phone = "01100000001", pickupLocation = "Nasr City", pickupLatitude = 30.06, pickupLongitude = 31.33, companyId = s.CompanyId }, HttpStatusCode.Created)).Id();
-            s.Employee2Id = (await s.Admin.PostOk("/api/employees", new { name = "Mona " + tag, phone = "01100000002", pickupLocation = "Heliopolis", pickupLatitude = 30.09, pickupLongitude = 31.32, companyId = s.CompanyId }, HttpStatusCode.Created)).Id();
+            s.BusId = (await s.Admin.PostOk("/api/buses", new { plateNumber = "BUS-" + tag, capacity = 30, companyId = s.CompanyId }, HttpStatusCode.Created)).Id();
+            s.TruckId = (await s.Admin.PostOk("/api/trucks", new { plateNumber = "TRK-" + tag, capacity = 5000, companyId = s.CompanyId }, HttpStatusCode.Created)).Id();
 
-            (s.Supervisor, s.SupervisorUserId) = await f.CreateUserAsync(s.Admin, "Supervisor", s.CompanyId);
-            (s.BusDriver, s.BusDriverUserId) = await f.CreateUserAsync(s.Admin, "BusDriver", s.CompanyId, busDriverId: s.BusDriverId);
-            (s.TruckDriver, s.TruckDriverUserId) = await f.CreateUserAsync(s.Admin, "TruckDriver", s.CompanyId, truckDriverId: s.TruckDriverId);
-            (s.Employee1, s.Employee1UserId) = await f.CreateUserAsync(s.Admin, "Employee", s.CompanyId, employeeId: s.Employee1Id);
+            // Drivers and employees are added WITH their login (email + password) and their vehicle, in one step.
+            string Mail(string who) => $"{who}-{tag}@eva.test";
+            var bd = await s.Admin.PostOk("/api/bus-drivers", new { name = "Bus Driver " + tag, type = "D", licenseNumber = "BL-" + tag, phone = "01000000001", companyId = s.CompanyId, email = Mail("bus"), password = ApiFactory.TempPassword, vehicleId = s.BusId }, HttpStatusCode.Created);
+            var td = await s.Admin.PostOk("/api/truck-drivers", new { name = "Truck Driver " + tag, type = "C", licenseNumber = "TL-" + tag, phone = "01000000002", companyId = s.CompanyId, email = Mail("truck"), password = ApiFactory.TempPassword, vehicleId = s.TruckId }, HttpStatusCode.Created);
+            var e1 = await s.Admin.PostOk("/api/employees", new { name = "Ahmed " + tag, phone = "01100000001", pickupLocation = "Nasr City", pickupLatitude = 30.06, pickupLongitude = 31.33, companyId = s.CompanyId, email = Mail("emp1"), password = ApiFactory.TempPassword }, HttpStatusCode.Created);
+            var e2 = await s.Admin.PostOk("/api/employees", new { name = "Mona " + tag, phone = "01100000002", pickupLocation = "Heliopolis", pickupLatitude = 30.09, pickupLongitude = 31.32, companyId = s.CompanyId, email = Mail("emp2"), password = ApiFactory.TempPassword }, HttpStatusCode.Created);
+            (s.BusDriverId, s.BusDriverUserId) = (bd.Id(), bd.GetProperty("userId").GetString()!);
+            (s.TruckDriverId, s.TruckDriverUserId) = (td.Id(), td.GetProperty("userId").GetString()!);
+            (s.Employee1Id, s.Employee1UserId) = (e1.Id(), e1.GetProperty("userId").GetString()!);
+            s.Employee2Id = e2.Id();
+
+            (s.Supervisor, s.SupervisorUserId) = await f.CreateLegacySupervisorAsync(s.CompanyId);
+            s.BusDriver = await f.SignInFirstTimeAsync(Mail("bus"));
+            s.TruckDriver = await f.SignInFirstTimeAsync(Mail("truck"));
+            s.Employee1 = await f.SignInFirstTimeAsync(Mail("emp1"));
             return s;
         }
 
@@ -127,54 +134,11 @@ namespace Eva_Transport_API.Tests
         }
 
         [Fact]
-        public async Task Invitation_workflow_sets_password_and_link_is_single_use()
-        {
-            var admin = await f.AdminAsync();
-            var company = (await admin.PostOk("/api/companies", new { name = "Invite Co " + Guid.NewGuid().ToString("N")[..6], address = "Giza", phone = "0201111111" }, HttpStatusCode.Created)).Id();
-            var email = $"invitee-{Guid.NewGuid():N}@eva.test";
-            var created = await admin.PostOk("/api/users", new { fullName = "Invitee", email, role = "Supervisor", companyId = company }, HttpStatusCode.Created);
-            Assert.True(created.GetProperty("invitationPending").GetBoolean());
-
-            // No password exists yet → cannot log in.
-            Assert.Equal(HttpStatusCode.Unauthorized, (await f.Client().PostAsJsonAsync("/api/auth/login", new { email, password = "Any#Pass123" })).StatusCode);
-
-            var body = f.Emails.LastBodyFor(email);
-            Assert.DoesNotContain("password:", body, StringComparison.OrdinalIgnoreCase); // never a plaintext password
-            var token = f.InvitationToken(email);
-            var info = await f.Client().PostOk("/api/auth/invitations/validate", new { token });
-            Assert.Equal("Supervisor", info.GetProperty("role").GetString());
-
-            var weak = await f.Client().PostAsJsonAsync("/api/auth/invitations/accept", new { token, password = "weakpass" });
-            Assert.Equal(HttpStatusCode.BadRequest, weak.StatusCode);
-            (await f.Client().PostAsJsonAsync("/api/auth/invitations/accept", new { token, password = "Strong#Pass1" })).EnsureSuccessStatusCode();
-            var reuse = await f.Client().PostAsJsonAsync("/api/auth/invitations/accept", new { token, password = "Other#Pass12" });
-            Assert.Equal(HttpStatusCode.BadRequest, reuse.StatusCode);
-
-            var user = await f.LoginAsync(email, "Strong#Pass1");
-            var me = await user.GetOk("/api/auth/me");
-            Assert.Equal(company, me.GetProperty("companyId").GetInt32());
-        }
-
-        [Fact]
-        public async Task Resend_invitation_revokes_previous_link()
-        {
-            var admin = await f.AdminAsync();
-            var email = $"resend-{Guid.NewGuid():N}@eva.test";
-            var u = await admin.PostOk("/api/users", new { fullName = "Resend", email, role = "Admin" }, HttpStatusCode.Created);
-            var first = f.InvitationToken(email);
-            await admin.PostOk($"/api/users/{u.GetProperty("id").GetString()}/resend-invitation", new { });
-            var second = f.InvitationToken(email);
-            Assert.NotEqual(first, second);
-            Assert.Equal(HttpStatusCode.BadRequest, (await f.Client().PostAsJsonAsync("/api/auth/invitations/validate", new { token = first })).StatusCode);
-            await f.Client().PostOk("/api/auth/invitations/validate", new { token = second });
-        }
-
-        [Fact]
         public async Task Forgot_and_reset_password_flow()
         {
             var admin = await f.AdminAsync();
             var company = (await admin.PostOk("/api/companies", new { name = "Reset Co " + Guid.NewGuid().ToString("N")[..6], address = "Giza", phone = "0201111111" }, HttpStatusCode.Created)).Id();
-            var (_, userId) = await f.CreateUserAsync(admin, "Supervisor", company);
+            var (_, userId) = await f.CreateUserAsync(admin, "Admin", company);
             var user = await admin.GetOk("/api/users/" + userId);
             var email = user.GetProperty("email").GetString()!;
 
@@ -199,7 +163,7 @@ namespace Eva_Transport_API.Tests
         {
             var admin = await f.AdminAsync();
             var company = (await admin.PostOk("/api/companies", new { name = "Deact Co " + Guid.NewGuid().ToString("N")[..6], address = "Giza", phone = "0201111111" }, HttpStatusCode.Created)).Id();
-            var (client, userId) = await f.CreateUserAsync(admin, "Supervisor", company);
+            var (client, userId) = await f.CreateUserAsync(admin, "Admin", company);
             var oldAuth = client.DefaultRequestHeaders.Authorization;
 
             var changed = await client.PostOk("/api/auth/change-password", new { currentPassword = "User#Pass123", newPassword = "Changed#Pass1" });
@@ -329,18 +293,16 @@ namespace Eva_Transport_API.Tests
             var mine = await s.BusDriver.GetOk("/api/buses");
             Assert.Equal(1, mine.GetProperty("totalCount").GetInt32());
 
-            // Supervisor manages employees of own company.
-            var e = await s.Supervisor.PostOk("/api/employees", new { name = "New Hire", phone = "01200000000", pickupLocation = "Maadi", department = "QA" }, HttpStatusCode.Created);
+            // Admin manages employees (with their login); a legacy supervisor can still read its own company's list.
+            var e = await s.Admin.PostOk("/api/employees", new { name = "New Hire", phone = "01200000000", pickupLocation = "Maadi", department = "QA", companyId = s.CompanyId, email = $"hire-{Guid.NewGuid():N}@eva.test", password = ApiFactory.TempPassword }, HttpStatusCode.Created);
             Assert.Equal(s.CompanyId, e.GetProperty("companyId").GetInt32());
-            var upd = await (await s.Supervisor.PutAsJsonAsync("/api/employees/" + e.Id(), new { name = "New Hire 2", phone = "01200000000", pickupLocation = "Maadi", pickupLatitude = 29.96, pickupLongitude = 31.25 })).Json();
+            Assert.True(e.GetProperty("hasAccount").GetBoolean());
+            var upd = await (await s.Admin.PutAsJsonAsync("/api/employees/" + e.Id(), new { name = "New Hire 2", phone = "01200000000", pickupLocation = "Maadi", pickupLatitude = 29.96, pickupLongitude = 31.25 })).Json();
             Assert.Equal(29.96, upd.GetProperty("pickupLatitude").GetDouble());
             var search = await s.Supervisor.GetOk("/api/employees?search=New%20Hire");
             Assert.Equal(1, search.GetProperty("totalCount").GetInt32());
-            Assert.Equal(HttpStatusCode.NoContent, (await s.Supervisor.DeleteAsync("/api/employees/" + e.Id())).StatusCode);
-
-            // Linked records cannot be deleted while an account uses them.
-            Assert.Equal(HttpStatusCode.Conflict, (await s.Admin.DeleteAsync("/api/employees/" + s.Employee1Id)).StatusCode);
-            Assert.Equal(HttpStatusCode.Conflict, (await s.Admin.DeleteAsync("/api/bus-drivers/" + s.BusDriverId)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await s.Supervisor.DeleteAsync("/api/employees/" + e.Id())).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await s.Admin.DeleteAsync("/api/employees/" + e.Id())).StatusCode);
 
             // Truck update + delete.
             var t = await (await s.Admin.PutAsJsonAsync("/api/trucks/" + s.TruckId, new { plateNumber = "UPD-" + s.TruckId, capacity = 7000, model = "Volvo", driverIds = new[] { s.TruckDriverId } })).Json();
@@ -349,26 +311,6 @@ namespace Eva_Transport_API.Tests
             Assert.Equal(HttpStatusCode.NoContent, (await s.Admin.DeleteAsync("/api/trucks/" + extraTruck)).StatusCode);
         }
 
-        [Fact]
-        public async Task Account_linking_rules_are_validated()
-        {
-            var a = await Scenario.CreateAsync(f);
-            var b = await Scenario.CreateAsync(f);
-            // Bus driver record from another company.
-            var res = await a.Admin.PostAsJsonAsync("/api/users", new { fullName = "Bad Link", email = $"bad-{Guid.NewGuid():N}@eva.test", role = "BusDriver", companyId = a.CompanyId, busDriverId = b.BusDriverId });
-            Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
-            // Already linked record.
-            var dup = await a.Admin.PostAsJsonAsync("/api/users", new { fullName = "Dup Link", email = $"dup-{Guid.NewGuid():N}@eva.test", role = "Employee", companyId = a.CompanyId, employeeId = a.Employee1Id });
-            Assert.Equal(HttpStatusCode.Conflict, dup.StatusCode);
-            // Missing link for driver role.
-            var missing = await a.Admin.PostAsJsonAsync("/api/users", new { fullName = "No Link", email = $"nolink-{Guid.NewGuid():N}@eva.test", role = "TruckDriver", companyId = a.CompanyId });
-            Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
-            // Duplicate email.
-            var email = (await a.Admin.GetOk("/api/users/" + a.SupervisorUserId)).GetProperty("email").GetString();
-            Assert.Equal(HttpStatusCode.Conflict, (await a.Admin.PostAsJsonAsync("/api/users", new { fullName = "Dup", email, role = "Supervisor", companyId = a.CompanyId })).StatusCode);
-            var users = await a.Admin.GetOk($"/api/users?companyId={a.CompanyId}&role=Supervisor");
-            Assert.Equal(1, users.GetProperty("totalCount").GetInt32());
-        }
     }
 
     [Collection("api")]

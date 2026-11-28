@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Mail, Power, PowerOff } from "lucide-react";
-import EntityManager, { FieldDef, FormValues, loadOptions, Option } from "@/components/common/EntityManager";
+import { KeyRound, Power, PowerOff, UserPlus } from "lucide-react";
+import EntityManager, { ConflictConfirm, FieldDef, FormValues, loadOptions, Option } from "@/components/common/EntityManager";
+import { CreateLoginDialog, Credentials, CredentialsDialog, ResetPasswordDialog } from "@/components/admin/AccountDialogs";
 import { Badge, statusVariant } from "@/components/common/DataState";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage, TranslationKey } from "@/contexts/LanguageContext";
@@ -10,7 +11,7 @@ import { api, errorMessage, qs } from "@/lib/api";
 import { formatDateTime, fromLocalInput, timeAgo, toLocalInput } from "@/lib/format";
 import {
   API_ROLES, MAINTENANCE_STATUSES, PRIORITIES, TRIP_STATUSES,
-  type BusTripDto, type CompanyDto, type DriverDto, type EmployeeDto, type MaintenanceDto, type TripStatus,
+  type AccountDto, type BusTripDto, type CompanyDto, type DriverDto, type EmployeeDto, type MaintenanceDto, type TripStatus,
   type TruckTripDto, type UserDto, type VehicleDto,
 } from "@/lib/types";
 
@@ -60,78 +61,137 @@ export const CompaniesPanel = () => {
   );
 };
 
+// ───────────────────────── Accounts (shared) ─────────────────────────
+const roleKey: Record<string, TranslationKey> = { Admin: "role.administrator", BusDriver: "role.bus", TruckDriver: "role.truck", Employee: "role.employee" };
+const isDriverRole = (r: unknown) => r === "BusDriver" || r === "TruckDriver";
+
+/**
+ * The company's vehicles for the "assigned bus / truck" select, saying which ones another driver already has.
+ * `selfDriverId` is the driver being edited (their own vehicle is not "taken").
+ */
+const vehicleOptions = (type: "bus" | "truck", companyId: unknown, selfDriverId: unknown, t: (k: TranslationKey) => string) => ({
+  key: [type === "bus" ? "buses" : "trucks", "assign", companyId, selfDriverId],
+  load: () => loadOptions<VehicleDto>(`/api/${type === "bus" ? "buses" : "trucks"}${qs({ companyId, pageSize: 100 })}`, (v) => {
+    const others = v.drivers.filter((d) => String(d.id) !== String(selfDriverId ?? ""));
+    const state = !v.isActive ? t("common.inactive") : others.length ? `${t("account.takenBy")} ${others.map((d) => d.name).join(", ")}` : t("account.free");
+    return { value: String(v.id), label: `${v.plateNumber} · ${state}` };
+  }),
+});
+
+const vehicleTaken: ConflictConfirm = { code: "vehicle_assigned", flag: "reassignVehicle", title: "account.vehicleTakenTitle", confirm: "account.moveVehicle" };
+const driverTaken: ConflictConfirm = { code: "vehicle_assigned", flag: "reassignDriver", title: "account.driverTakenTitle", confirm: "account.moveDriver" };
+
+const IconButton = ({ title, onClick, children }: { title: string; onClick: () => void; children: React.ReactNode }) => (
+  <button onClick={onClick} className="p-2 rounded-lg hover:bg-secondary" title={title} aria-label={title}>{children}</button>
+);
+
+const LoginBadge = ({ has, mustChange }: { has: boolean; mustChange?: boolean }) => {
+  const { t } = useLanguage();
+  return (
+    <div className="flex flex-col gap-1 items-start">
+      <Badge variant={has ? "success" : "muted"}>{has ? t("account.hasLogin") : t("account.noLogin")}</Badge>
+      {mustChange && <Badge variant="warning">{t("account.mustChange")}</Badge>}
+    </div>
+  );
+};
+
 // ───────────────────────── Users ─────────────────────────
+type AccountRow = UserDto & Partial<AccountDto>;
+
 export const UsersPanel = () => {
   const { t } = useLanguage();
   const { user } = useAuth();
   const qc = useQueryClient();
+  const [created, setCreated] = useState<Credentials | null>(null);
+  const [resetFor, setResetFor] = useState<AccountRow | null>(null);
   const action = useMutation({
-    mutationFn: ({ id, op }: { id: string; op: "activate" | "deactivate" | "resend-invitation" }) => api.post<UserDto>(`/api/users/${id}/${op}`),
-    onSuccess: (_, v) => { toast.success(v.op === "resend-invitation" ? t("users.resent") : t("common.saved")); qc.invalidateQueries({ queryKey: ["users"] }); },
+    mutationFn: ({ id, op }: { id: string; op: "activate" | "deactivate" }) => api.post<AccountDto>(`/api/users/${id}/${op}`),
+    onSuccess: () => { toast.success(t("common.saved")); ["users", "employees", "bus-drivers", "truck-drivers"].forEach((k) => qc.invalidateQueries({ queryKey: [k] })); },
     onError: (e) => toast.error(errorMessage(e)),
   });
-  const roleLabel = (r: string) => t(({ Admin: "role.administrator", Supervisor: "role.supervisor", BusDriver: "role.bus", TruckDriver: "role.truck", Employee: "role.employee" } as Record<string, TranslationKey>)[r] ?? "common.unknown");
+  const roleLabel = (r: string) => t(roleKey[r] ?? "common.unknown");
+  const editing = (f: FormValues) => !!f.__editing;
+  const vehicleType = (f: FormValues) => (f.role === "TruckDriver" ? "truck" : "bus");
 
   const fields: FieldDef[] = [
+    { key: "role", label: "field.role", type: "select", required: true, options: API_ROLES.map((r) => ({ value: r, label: roleLabel(r) })), disabledWhen: (_, e) => e, help: "account.roleFirst" },
+    { key: "companyId", label: "field.company", type: "select", options: companyOptions, showWhen: (f) => !!f.role, requiredWhen: (f) => f.role !== "Admin",
+      disabledWhen: (f, e) => e && f.role !== "Admin" },
     { key: "fullName", label: "field.fullName", type: "text", required: true, maxLength: 150 },
-    { key: "email", label: "field.email", type: "email", required: true, maxLength: 256, disabledWhen: (_, editing) => editing },
-    { key: "role", label: "field.role", type: "select", required: true, options: API_ROLES.map((r) => ({ value: r, label: roleLabel(r) })), help: "users.linkHint" },
-    { key: "companyId", label: "field.company", type: "select", required: false, options: companyOptions, showWhen: (f) => !!f.role },
-    { key: "employeeId", label: "field.employeeRecord", type: "select", required: false, showWhen: (f) => (f.role === "Employee" || f.role === "Supervisor") && !!f.companyId,
-      options: (f) => ({ key: ["employees", f.companyId], load: () => loadOptions<EmployeeDto>(`/api/employees${qs({ companyId: f.companyId, pageSize: 100 })}`, (e) => ({ value: String(e.id), label: `${e.name}${e.hasAccount ? " ✓" : ""}` })) }) },
-    { key: "busDriverId", label: "field.busDriverRecord", type: "select", required: true, showWhen: (f) => f.role === "BusDriver" && !!f.companyId,
-      options: (f) => ({ key: ["bus-drivers", f.companyId], load: () => loadOptions<DriverDto>(`/api/bus-drivers${qs({ companyId: f.companyId, pageSize: 100 })}`, (d) => ({ value: String(d.id), label: `${d.name} · ${d.licenseNumber}${d.hasAccount ? " ✓" : ""}` })) }) },
-    { key: "truckDriverId", label: "field.truckDriverRecord", type: "select", required: true, showWhen: (f) => f.role === "TruckDriver" && !!f.companyId,
-      options: (f) => ({ key: ["truck-drivers", f.companyId], load: () => loadOptions<DriverDto>(`/api/truck-drivers${qs({ companyId: f.companyId, pageSize: 100 })}`, (d) => ({ value: String(d.id), label: `${d.name} · ${d.licenseNumber}${d.hasAccount ? " ✓" : ""}` })) }) },
-    { key: "phoneNumber", label: "field.phone", type: "tel", maxLength: 20 },
+    { key: "phoneNumber", label: "field.phone", type: "tel", maxLength: 20, requiredWhen: (f) => f.role !== "Admin" },
+    { key: "email", label: "field.emailLogin", type: "email", required: true, maxLength: 256 },
+    { key: "password", label: "login.password", type: "password", required: true, showWhen: (f) => !editing(f) },
+    // Employee
+    { key: "department", label: "field.department", type: "text", maxLength: 100, showWhen: (f) => f.role === "Employee" },
+    { key: "pickupLocation", label: "field.pickupLocation", type: "text", maxLength: 300, showWhen: (f) => f.role === "Employee", requiredWhen: (f) => f.role === "Employee",
+      geocode: { lat: "pickupLatitude", lng: "pickupLongitude" }, mapPick: true },
+    { key: "pickupLatitude", label: "field.latitude", type: "number", min: -90, max: 90, showWhen: (f) => f.role === "Employee" },
+    { key: "pickupLongitude", label: "field.longitude", type: "number", min: -180, max: 180, showWhen: (f) => f.role === "Employee" },
+    // Drivers
+    { key: "licenseType", label: "field.licenseType", type: "text", maxLength: 50, showWhen: (f) => isDriverRole(f.role), requiredWhen: (f) => isDriverRole(f.role) },
+    { key: "licenseNumber", label: "field.license", type: "text", maxLength: 100, showWhen: (f) => isDriverRole(f.role), requiredWhen: (f) => isDriverRole(f.role) },
+    { key: "vehicleId", label: "field.assignedVehicle", type: "select", showWhen: (f) => isDriverRole(f.role) && !!f.companyId, help: "account.oneVehicle",
+      options: (f) => vehicleOptions(vehicleType(f), f.companyId, f.busDriverId ?? f.truckDriverId, t) },
+    { key: "isActive", label: "field.isActive", type: "checkbox", showWhen: (f) => f.role !== "Admin" || editing(f) },
   ];
   const fromForm = (f: FormValues) => ({
-    fullName: f.fullName, email: f.email, role: f.role, companyId: num(f.companyId), phoneNumber: str(f.phoneNumber),
-    employeeId: f.role === "Employee" || f.role === "Supervisor" ? num(f.employeeId) : null,
-    busDriverId: f.role === "BusDriver" ? num(f.busDriverId) : null,
-    truckDriverId: f.role === "TruckDriver" ? num(f.truckDriverId) : null,
+    role: f.role, fullName: f.fullName, email: f.email, password: editing(f) ? null : f.password, phoneNumber: str(f.phoneNumber),
+    companyId: num(f.companyId), isActive: f.isActive !== false,
+    department: f.role === "Employee" ? str(f.department) : null,
+    pickupLocation: f.role === "Employee" ? str(f.pickupLocation) : null,
+    pickupLatitude: f.role === "Employee" ? num(f.pickupLatitude) : null,
+    pickupLongitude: f.role === "Employee" ? num(f.pickupLongitude) : null,
+    licenseType: isDriverRole(f.role) ? str(f.licenseType) : null,
+    licenseNumber: isDriverRole(f.role) ? str(f.licenseNumber) : null,
+    vehicleId: isDriverRole(f.role) ? num(f.vehicleId) : null,
+    reassignVehicle: false,
   });
   return (
-    <EntityManager<UserDto & { id: string }>
-      title="admin.users" endpoint="/api/users" queryKey="users" fields={fields} createLabel="users.invite"
-      emptyForm={() => ({ role: "Employee" })}
-      toForm={(u) => ({ ...u, companyId: u.companyId?.toString() ?? null, employeeId: u.employeeId?.toString() ?? null, busDriverId: u.busDriverId?.toString() ?? null, truckDriverId: u.truckDriverId?.toString() ?? null })}
-      fromForm={fromForm}
-      onCreated={() => toast.success(t("users.invited"))}
-      canDelete={(u) => u.id !== user?.id}
-      filters={[
-        { key: "role", label: "field.role", options: API_ROLES.map((r) => ({ value: r, label: roleLabel(r) })) },
-        { key: "isActive", label: "field.status", options: [{ value: "true", label: t("common.active") }, { value: "false", label: t("common.inactive") }] },
-      ]}
-      extraActions={(u) => (
-        <>
-          {u.invitationPending && u.isActive && (
-            <button onClick={() => action.mutate({ id: u.id, op: "resend-invitation" })} className="p-2 rounded-lg hover:bg-secondary" title={t("users.resend")} aria-label={t("users.resend")}><Mail className="w-4 h-4" /></button>
-          )}
-          {u.id !== user?.id && (
-            <button onClick={() => action.mutate({ id: u.id, op: u.isActive ? "deactivate" : "activate" })} className="p-2 rounded-lg hover:bg-secondary"
-              title={u.isActive ? t("users.deactivate") : t("users.activate")} aria-label={u.isActive ? t("users.deactivate") : t("users.activate")}>
-              {u.isActive ? <PowerOff className="w-4 h-4" /> : <Power className="w-4 h-4" />}
-            </button>
-          )}
-        </>
-      )}
-      columns={[
-        { label: "field.name", render: (u) => (
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center shrink-0"><span className="text-sm font-medium text-primary">{u.fullName[0]}</span></div>
-            <div><p className="font-medium">{u.fullName}</p><p className="text-xs text-muted-foreground">{u.email}</p></div>
-          </div>) },
-        { label: "field.role", render: (u) => roleLabel(u.role) },
-        { label: "field.company", render: (u) => u.companyName ?? "—" },
-        { label: "field.lastLogin", render: (u) => <span className="text-xs">{u.lastLoginAt ? formatDateTime(u.lastLoginAt) : t("common.never")}</span> },
-        { label: "field.status", render: (u) => (
-          <div className="flex flex-col gap-1 items-start">
-            <Badge variant={u.isActive ? "success" : "muted"}>{u.isActive ? t("common.active") : t("common.inactive")}</Badge>
-            {u.invitationPending && <Badge variant="warning">{t("users.pending")}</Badge>}
-          </div>) },
-      ]}
-    />
+    <>
+      <EntityManager<AccountRow>
+        title="admin.users" endpoint="/api/users" queryKey="users" fields={fields} createLabel="account.create"
+        emptyForm={() => ({ role: "Employee", isActive: true })}
+        fetchDetail={(row) => api.get<AccountDto>(`/api/users/${row.id}`)}
+        toForm={(a) => ({ ...a, __editing: true, companyId: a.companyId?.toString() ?? null, vehicleId: a.vehicleId?.toString() ?? null })}
+        fromForm={fromForm}
+        confirmConflict={vehicleTaken}
+        onCreated={(a, f) => setCreated({ name: a.fullName, email: a.email, password: String(f.password ?? ""), mustChange: a.role !== "Admin" })}
+        canEdit={(u) => u.role !== "Supervisor"}
+        canDelete={(u) => u.id !== user?.id}
+        deleteDescription={(u) => (u.role === "Admin" ? t("account.deleteAdmin") : t("account.deleteWithLogin")).replace("{name}", u.fullName)}
+        filters={[
+          { key: "role", label: "field.role", options: API_ROLES.map((r) => ({ value: r, label: roleLabel(r) })) },
+          { key: "isActive", label: "field.status", options: [{ value: "true", label: t("common.active") }, { value: "false", label: t("common.inactive") }] },
+        ]}
+        extraActions={(u) => (
+          <>
+            {u.role !== "Supervisor" && <IconButton title={t("account.resetPassword")} onClick={() => setResetFor(u)}><KeyRound className="w-4 h-4" /></IconButton>}
+            {u.id !== user?.id && (
+              <IconButton title={u.isActive ? t("users.deactivate") : t("users.activate")} onClick={() => action.mutate({ id: u.id, op: u.isActive ? "deactivate" : "activate" })}>
+                {u.isActive ? <PowerOff className="w-4 h-4" /> : <Power className="w-4 h-4" />}
+              </IconButton>
+            )}
+          </>
+        )}
+        columns={[
+          { label: "field.name", render: (u) => (
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center shrink-0"><span className="text-sm font-medium text-primary">{u.fullName[0]}</span></div>
+              <div><p className="font-medium">{u.fullName}</p><p className="text-xs text-muted-foreground">{u.email}</p></div>
+            </div>) },
+          { label: "field.role", render: (u) => roleLabel(u.role) },
+          { label: "field.company", render: (u) => u.companyName ?? "—" },
+          { label: "field.lastLogin", render: (u) => <span className="text-xs">{u.lastLoginAt ? formatDateTime(u.lastLoginAt) : t("common.never")}</span> },
+          { label: "field.status", render: (u) => (
+            <div className="flex flex-col gap-1 items-start">
+              <Badge variant={u.isActive ? "success" : "muted"}>{u.isActive ? t("common.active") : t("common.inactive")}</Badge>
+              {u.mustChangePassword && <Badge variant="warning">{t("account.mustChange")}</Badge>}
+            </div>) },
+        ]}
+      />
+      <CredentialsDialog value={created} onClose={() => setCreated(null)} />
+      <ResetPasswordDialog target={resetFor && { userId: resetFor.id, name: resetFor.fullName, email: resetFor.email, isAdmin: resetFor.role === "Admin" }} onClose={() => setResetFor(null)} />
+    </>
   );
 };
 
@@ -140,33 +200,50 @@ export const EmployeesPanel = () => {
   const { t } = useLanguage();
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
+  const [created, setCreated] = useState<Credentials | null>(null);
+  const [loginFor, setLoginFor] = useState<EmployeeDto | null>(null);
+  const [resetFor, setResetFor] = useState<EmployeeDto | null>(null);
   const fields: FieldDef[] = [
-    ...(isAdmin ? [{ key: "companyId", label: "field.company", type: "select", required: true, options: companyOptions } as FieldDef] : []),
+    ...(isAdmin ? [{ key: "companyId", label: "field.company", type: "select", required: true, options: companyOptions, disabledWhen: (f: FormValues, e: boolean) => e && !!f.hasAccount } as FieldDef] : []),
     { key: "name", label: "field.name", type: "text", required: true, maxLength: 100 },
     { key: "phone", label: "field.phone", type: "tel", required: true, maxLength: 20 },
-    { key: "email", label: "field.email", type: "email", maxLength: 256 },
+    // New employees always get a login; older records without one keep an optional contact email until "Create login".
+    { key: "email", label: "field.emailLogin", type: "email", maxLength: 256, requiredWhen: (f, e) => !e || !!f.hasAccount },
+    { key: "password", label: "login.password", type: "password", required: true, showWhen: (f) => !f.__editing },
     { key: "department", label: "field.department", type: "text", maxLength: 100 },
-    { key: "pickupLocation", label: "field.pickupLocation", type: "text", required: true, maxLength: 300, geocode: { lat: "pickupLatitude", lng: "pickupLongitude" } },
+    { key: "pickupLocation", label: "field.pickupLocation", type: "text", required: true, maxLength: 300, geocode: { lat: "pickupLatitude", lng: "pickupLongitude" }, mapPick: true },
     { key: "pickupLatitude", label: "field.latitude", type: "number", min: -90, max: 90 },
     { key: "pickupLongitude", label: "field.longitude", type: "number", min: -180, max: 180 },
-    { key: "isActive", label: "field.isActive", type: "checkbox" },
+    { key: "isActive", label: "field.isActive", type: "checkbox", help: "account.deactivateNote" },
   ];
   return (
-    <EntityManager<EmployeeDto>
-      title="nav.employees" endpoint="/api/employees" queryKey="employees" fields={fields}
-      emptyForm={() => ({ isActive: true, companyId: user?.companyId?.toString() ?? null })}
-      toForm={(e) => ({ ...e, companyId: String(e.companyId) })}
-      fromForm={(f) => ({ name: f.name, phone: f.phone, email: str(f.email), department: str(f.department), pickupLocation: f.pickupLocation,
-        pickupLatitude: num(f.pickupLatitude), pickupLongitude: num(f.pickupLongitude), isActive: !!f.isActive, companyId: num(f.companyId) })}
-      filters={[{ key: "isActive", label: "field.status", options: [{ value: "true", label: t("common.active") }, { value: "false", label: t("common.inactive") }] }]}
-      columns={[
-        { label: "field.name", render: (e) => <div><p className="font-medium">{e.name}</p><p className="text-xs text-muted-foreground">{e.phone}{e.email ? ` · ${e.email}` : ""}</p></div> },
-        { label: "field.department", render: (e) => e.department ?? "—" },
-        { label: "field.pickupLocation", render: (e) => <div><p>{e.pickupLocation}</p>{e.pickupLatitude === null && <p className="text-[11px] text-warning">{t("map.noGpsVehicle").split("–")[0]}</p>}</div> },
-        ...(isAdmin ? [{ label: "field.company" as TranslationKey, render: (e: EmployeeDto) => e.companyName ?? "—" }] : []),
-        { label: "field.status", render: (e) => <Badge variant={e.isActive ? "success" : "muted"}>{e.isActive ? t("common.active") : t("common.inactive")}</Badge> },
-      ]}
-    />
+    <>
+      <EntityManager<EmployeeDto>
+        title="nav.employees" endpoint="/api/employees" queryKey="employees" fields={fields} createLabel="account.addEmployee"
+        canCreate={isAdmin} canEdit={() => isAdmin} canDelete={() => isAdmin}
+        emptyForm={() => ({ isActive: true, companyId: user?.companyId?.toString() ?? null })}
+        toForm={(e) => ({ ...e, __editing: true, companyId: String(e.companyId) })}
+        fromForm={(f) => ({ name: f.name, phone: f.phone, email: str(f.email), password: f.__editing ? null : f.password, department: str(f.department), pickupLocation: f.pickupLocation,
+          pickupLatitude: num(f.pickupLatitude), pickupLongitude: num(f.pickupLongitude), isActive: !!f.isActive, companyId: num(f.companyId) })}
+        onCreated={(e, f) => setCreated({ name: e.name, email: e.email ?? String(f.email), password: String(f.password ?? ""), mustChange: true })}
+        deleteDescription={(e) => (e.hasAccount ? t("account.deleteWithLogin") : t("account.deleteRecord")).replace("{name}", e.name)}
+        filters={[{ key: "isActive", label: "field.status", options: [{ value: "true", label: t("common.active") }, { value: "false", label: t("common.inactive") }] }]}
+        extraActions={(e) => isAdmin && (e.hasAccount && e.userId
+          ? <IconButton title={t("account.resetPassword")} onClick={() => setResetFor(e)}><KeyRound className="w-4 h-4" /></IconButton>
+          : <button onClick={() => setLoginFor(e)} className="px-2 py-1 rounded-lg text-xs bg-primary/10 text-primary hover:bg-primary/20 inline-flex items-center gap-1"><UserPlus className="w-3.5 h-3.5" /> {t("account.createLogin")}</button>)}
+        columns={[
+          { label: "field.name", render: (e) => <div><p className="font-medium">{e.name}</p><p className="text-xs text-muted-foreground">{e.phone}{e.email ? ` · ${e.email}` : ""}</p></div> },
+          { label: "field.department", render: (e) => e.department ?? "—" },
+          { label: "field.pickupLocation", render: (e) => <div><p>{e.pickupLocation}</p>{e.pickupLatitude === null && <p className="text-[11px] text-warning">{t("map.noGpsVehicle").split("–")[0]}</p>}</div> },
+          ...(isAdmin ? [{ label: "field.company" as TranslationKey, render: (e: EmployeeDto) => e.companyName ?? "—" }] : []),
+          { label: "field.account", render: (e) => <LoginBadge has={e.hasAccount} /> },
+          { label: "field.status", render: (e) => <Badge variant={e.isActive ? "success" : "muted"}>{e.isActive ? t("common.active") : t("common.inactive")}</Badge> },
+        ]}
+      />
+      <CredentialsDialog value={created} onClose={() => setCreated(null)} />
+      <CreateLoginDialog target={loginFor && { name: loginFor.name, email: loginFor.email, endpoint: `/api/employees/${loginFor.id}/login` }} onClose={() => setLoginFor(null)} />
+      <ResetPasswordDialog target={resetFor && resetFor.userId ? { userId: resetFor.userId, name: resetFor.name, email: resetFor.email ?? "", isAdmin: false } : null} onClose={() => setResetFor(null)} />
+    </>
   );
 };
 
@@ -181,21 +258,26 @@ const VehicleManager = ({ type }: { type: "bus" | "truck" }) => {
     { key: "plateNumber", label: "field.plate", type: "text", required: true, maxLength: 20 },
     { key: "capacity", label: type === "bus" ? "field.capacitySeats" : "field.capacityKg", type: "number", required: true, min: 1, max: type === "bus" ? 200 : 100000, step: 1 },
     { key: "model", label: "field.model", type: "text", maxLength: 100 },
-    { key: "driverIds", label: "field.drivers", type: "multiselect", showWhen: (f) => !!f.companyId,
-      options: (f) => ({ key: [driversPath, f.companyId], load: () => loadOptions<DriverDto>(`${driversPath}${qs({ companyId: f.companyId, pageSize: 100 })}`, (d) => ({ value: String(d.id), label: `${d.name} · ${d.licenseNumber}` })) }) },
+    { key: "driverId", label: "field.driver", type: "select", showWhen: (f) => !!f.companyId, help: "account.oneDriver",
+      options: (f) => ({ key: [driversPath, "assign", f.companyId, f.id], load: () => loadOptions<DriverDto>(`${driversPath}${qs({ companyId: f.companyId, pageSize: 100 })}`, (d) => {
+        const other = d.vehicles.filter((v) => String(v.id) !== String(f.id ?? ""));
+        return { value: String(d.id), label: `${d.name} · ${other.length ? `${t("account.drives")} ${other.map((v) => v.plateNumber).join(", ")}` : t("account.free")}` };
+      }) }) },
     { key: "isActive", label: "field.isActive", type: "checkbox" },
   ];
   return (
     <EntityManager<VehicleDto>
       title={type === "bus" ? "fleet.buses" : "fleet.trucks"} endpoint={type === "bus" ? "/api/buses" : "/api/trucks"} queryKey={type === "bus" ? "buses" : "trucks"} fields={fields}
       canCreate={isAdmin} canEdit={() => isAdmin} canDelete={() => isAdmin}
-      emptyForm={() => ({ isActive: true, driverIds: [], companyId: user?.companyId?.toString() ?? null })}
-      toForm={(v) => ({ ...v, companyId: String(v.companyId), driverIds: v.drivers.map((d) => String(d.id)) })}
-      fromForm={(f) => ({ plateNumber: f.plateNumber, capacity: num(f.capacity), model: str(f.model), isActive: !!f.isActive, companyId: num(f.companyId), driverIds: ((f.driverIds as string[]) ?? []).map(Number) })}
+      emptyForm={() => ({ isActive: true, driverId: null, companyId: user?.companyId?.toString() ?? null })}
+      toForm={(v) => ({ ...v, companyId: String(v.companyId), driverId: v.drivers[0] ? String(v.drivers[0].id) : null })}
+      fromForm={(f) => ({ plateNumber: f.plateNumber, capacity: num(f.capacity), model: str(f.model), isActive: !!f.isActive, companyId: num(f.companyId),
+        driverIds: f.driverId ? [Number(f.driverId)] : [], reassignDriver: false })}
+      confirmConflict={driverTaken}
       columns={[
         { label: "field.plate", render: (v) => <div><p className="font-medium">{v.plateNumber}</p><p className="text-xs text-muted-foreground">{v.model ?? ""}{isAdmin && v.companyName ? ` · ${v.companyName}` : ""}</p></div> },
         { label: "field.capacity", render: (v) => v.capacity },
-        { label: "field.drivers", render: (v) => v.drivers.map((d) => d.name).join(", ") || "—" },
+        { label: "field.driver", render: (v) => v.drivers.map((d) => d.name).join(", ") || "—" },
         { label: "field.lastGps", render: (v) => <span className="text-xs">{v.lastLocationAt ? timeAgo(v.lastLocationAt, language) : t("map.noGpsVehicle").split("–")[0]}</span> },
         { label: "field.status", render: (v) => (
           <div className="flex flex-col gap-1 items-start">
@@ -222,31 +304,50 @@ const DriverManager = ({ type }: { type: "bus" | "truck" }) => {
   const { t } = useLanguage();
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
+  const path = type === "bus" ? "/api/bus-drivers" : "/api/truck-drivers";
+  const [created, setCreated] = useState<Credentials | null>(null);
+  const [loginFor, setLoginFor] = useState<DriverDto | null>(null);
+  const [resetFor, setResetFor] = useState<DriverDto | null>(null);
   const fields: FieldDef[] = [
     ...(isAdmin ? [{ key: "companyId", label: "field.company", type: "select", required: true, options: companyOptions, disabledWhen: (_: FormValues, editing: boolean) => editing } as FieldDef] : []),
     { key: "name", label: "field.name", type: "text", required: true, maxLength: 100 },
     { key: "type", label: "field.licenseType", type: "text", required: true, maxLength: 50 },
     { key: "licenseNumber", label: "field.license", type: "text", required: true, maxLength: 100 },
     { key: "phone", label: "field.phone", type: "tel", required: true, maxLength: 20 },
-    { key: "email", label: "field.email", type: "email", maxLength: 256 },
-    { key: "isActive", label: "field.isActive", type: "checkbox" },
+    { key: "email", label: "field.emailLogin", type: "email", maxLength: 256, requiredWhen: (f, e) => !e || !!f.hasAccount },
+    { key: "password", label: "login.password", type: "password", required: true, showWhen: (f) => !f.__editing },
+    { key: "vehicleId", label: type === "bus" ? "field.assignedBus" : "field.assignedTruck", type: "select", showWhen: (f) => !!f.companyId, help: "account.oneVehicle",
+      options: (f) => vehicleOptions(type, f.companyId, f.id, t) },
+    { key: "isActive", label: "field.isActive", type: "checkbox", help: "account.deactivateNote" },
   ];
   return (
-    <EntityManager<DriverDto>
-      title={type === "bus" ? "fleet.busDrivers" : "fleet.truckDrivers"} endpoint={type === "bus" ? "/api/bus-drivers" : "/api/truck-drivers"}
-      queryKey={type === "bus" ? "bus-drivers" : "truck-drivers"} fields={fields}
-      canCreate={isAdmin} canEdit={() => isAdmin} canDelete={() => isAdmin}
-      emptyForm={() => ({ isActive: true, companyId: user?.companyId?.toString() ?? null })}
-      toForm={(d) => ({ ...d, companyId: String(d.companyId) })}
-      fromForm={(f) => ({ name: f.name, type: f.type, licenseNumber: f.licenseNumber, phone: f.phone, email: str(f.email), isActive: !!f.isActive, companyId: num(f.companyId) })}
-      columns={[
-        { label: "field.name", render: (d) => <div><p className="font-medium">{d.name}</p><p className="text-xs text-muted-foreground">{d.licenseNumber} · {d.type}</p></div> },
-        { label: "field.phone", render: (d) => d.phone },
-        { label: "field.vehicles", render: (d) => d.vehicles.map((v) => v.plateNumber).join(", ") || "—" },
-        { label: "field.account", render: (d) => (d.hasAccount ? "✓" : "—") },
-        { label: "field.status", render: (d) => <Badge variant={d.isActive ? "success" : "muted"}>{d.isActive ? t("common.active") : t("common.inactive")}</Badge> },
-      ]}
-    />
+    <>
+      <EntityManager<DriverDto>
+        title={type === "bus" ? "fleet.busDrivers" : "fleet.truckDrivers"} endpoint={path}
+        queryKey={type === "bus" ? "bus-drivers" : "truck-drivers"} fields={fields} createLabel="account.addDriver"
+        canCreate={isAdmin} canEdit={() => isAdmin} canDelete={() => isAdmin}
+        emptyForm={() => ({ isActive: true, companyId: user?.companyId?.toString() ?? null })}
+        toForm={(d) => ({ ...d, __editing: true, companyId: String(d.companyId), vehicleId: d.vehicles[0] ? String(d.vehicles[0].id) : null })}
+        fromForm={(f) => ({ name: f.name, type: f.type, licenseNumber: f.licenseNumber, phone: f.phone, email: str(f.email), password: f.__editing ? null : f.password,
+          isActive: !!f.isActive, companyId: num(f.companyId), vehicleId: num(f.vehicleId), reassignVehicle: false })}
+        confirmConflict={vehicleTaken}
+        onCreated={(d, f) => setCreated({ name: d.name, email: d.email ?? String(f.email), password: String(f.password ?? ""), mustChange: true })}
+        deleteDescription={(d) => (d.hasAccount ? t("account.deleteWithLogin") : t("account.deleteRecord")).replace("{name}", d.name)}
+        extraActions={(d) => isAdmin && (d.hasAccount && d.userId
+          ? <IconButton title={t("account.resetPassword")} onClick={() => setResetFor(d)}><KeyRound className="w-4 h-4" /></IconButton>
+          : <button onClick={() => setLoginFor(d)} className="px-2 py-1 rounded-lg text-xs bg-primary/10 text-primary hover:bg-primary/20 inline-flex items-center gap-1"><UserPlus className="w-3.5 h-3.5" /> {t("account.createLogin")}</button>)}
+        columns={[
+          { label: "field.name", render: (d) => <div><p className="font-medium">{d.name}</p><p className="text-xs text-muted-foreground">{d.licenseNumber} · {d.type}</p></div> },
+          { label: "field.phone", render: (d) => d.phone },
+          { label: type === "bus" ? "field.assignedBus" : "field.assignedTruck", render: (d) => d.vehicles.map((v) => v.plateNumber).join(", ") || "—" },
+          { label: "field.account", render: (d) => <LoginBadge has={d.hasAccount} /> },
+          { label: "field.status", render: (d) => <Badge variant={d.isActive ? "success" : "muted"}>{d.isActive ? t("common.active") : t("common.inactive")}</Badge> },
+        ]}
+      />
+      <CredentialsDialog value={created} onClose={() => setCreated(null)} />
+      <CreateLoginDialog target={loginFor && { name: loginFor.name, email: loginFor.email, endpoint: `${path}/${loginFor.id}/login` }} onClose={() => setLoginFor(null)} />
+      <ResetPasswordDialog target={resetFor && resetFor.userId ? { userId: resetFor.userId, name: resetFor.name, email: resetFor.email ?? "", isAdmin: false } : null} onClose={() => setResetFor(null)} />
+    </>
   );
 };
 
@@ -408,7 +509,7 @@ export const TripsPanel = () => {
 const MaintenanceManager = ({ type }: { type: "bus" | "truck" }) => {
   const { t, language } = useLanguage();
   const { user } = useAuth();
-  const manager = user?.role === "admin" || user?.role === "supervisor";
+  const manager = user?.role === "admin";
   const vehiclesPath = type === "bus" ? "/api/buses" : "/api/trucks";
   const fields: FieldDef[] = [
     { key: "vehicleId", label: "field.vehicle", type: "select", required: true, showWhen: (f) => !f.__editing,

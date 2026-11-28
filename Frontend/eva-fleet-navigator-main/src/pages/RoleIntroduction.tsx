@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { useEffect, useRef } from "react";
 import { motion, useScroll, useTransform, useInView } from "framer-motion";
 import {
-  MapPin, Bell, MessageSquare, Route, Bus, Truck, Shield,
+  MapPin, Bell, MessageSquare, Route, Bus, Truck,
   Navigation, Clock, AlertTriangle, Package, BarChart3,
   Users, CheckCircle, ArrowRight, Zap, Eye, Send, Map
 } from "lucide-react";
@@ -25,9 +25,6 @@ const introFeatureRouteMap: Record<string, string> = {
   "role.truck.f1": "smart-routing",
   "role.truck.f2": "driver-notifications",
   "role.truck.f3": "live-tracking",
-  "role.admin.f1": "tracking",
-  "role.admin.f2": "analytics",
-  "role.admin.f3": "live-tracking",
 };
 
 /* ── role content with translation keys ── */
@@ -93,23 +90,6 @@ const roleContent: Record<UserRole, RoleContent> = {
     demoTitleKey: "role.truck.demo",
     demoDescKey: "role.truck.demoDesc",
     benefitKeys: ["role.truck.b1", "role.truck.b2", "role.truck.b3", "role.truck.b4"],
-  },
-  admin: {
-    titleKey: "role.admin.title",
-    subtitleKey: "role.admin.subtitle",
-    heroDescKey: "role.admin.heroDesc",
-    icon: Shield,
-    features: [
-      { icon: Map, titleKey: "role.admin.f1", descKey: "role.admin.f1.desc" },
-      { icon: BarChart3, titleKey: "role.admin.f2", descKey: "role.admin.f2.desc" },
-      { icon: Users, titleKey: "role.admin.f3", descKey: "role.admin.f3.desc" },
-      { icon: Bell, titleKey: "role.admin.f4", descKey: "role.admin.f4.desc" },
-      { icon: MessageSquare, titleKey: "role.admin.f5", descKey: "role.admin.f5.desc" },
-      { icon: Zap, titleKey: "role.admin.f6", descKey: "role.admin.f6.desc" },
-    ],
-    demoTitleKey: "role.admin.demo",
-    demoDescKey: "role.admin.demoDesc",
-    benefitKeys: ["role.admin.b1", "role.admin.b2", "role.admin.b3", "role.admin.b4"],
   },
 };
 
@@ -212,28 +192,6 @@ const MapVisualization = ({ role }: { role: UserRole }) => {
         </>
       )}
 
-      {role === "admin" && (
-        <>
-          {[
-            { left: "15%", top: "60%", emoji: "🚌" },
-            { left: "35%", top: "35%", emoji: "🚌" },
-            { left: "55%", top: "55%", emoji: "🚛" },
-            { left: "75%", top: "25%", emoji: "🚛" },
-            { left: "60%", top: "70%", emoji: "🚌" },
-          ].map((m, i) => (
-            <motion.div
-              key={i}
-              className="absolute text-xl"
-              style={{ left: m.left, top: m.top }}
-              initial={{ scale: 0 }}
-              animate={{ scale: [1, 1.15, 1] }}
-              transition={{ delay: 0.5 + i * 0.3, duration: 2, repeat: Infinity }}
-            >
-              {m.emoji}
-            </motion.div>
-          ))}
-        </>
-      )}
 
       <motion.div
         className="absolute right-4 top-4 glass-card px-3 py-2 flex items-center gap-2"

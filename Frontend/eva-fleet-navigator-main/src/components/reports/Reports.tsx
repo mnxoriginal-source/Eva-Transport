@@ -65,7 +65,7 @@ export const ReportForm = ({ defaultType, busTripId, truckTripId, onDone, compac
   const needsBus = type === "BusMaintenance" || (type === "VehicleBreakdown" && user?.role !== "truck-driver");
   const needsTruck = type === "TruckMaintenance" || (type === "VehicleBreakdown" && user?.role === "truck-driver");
   const vehiclePath = needsBus ? "/api/buses" : needsTruck ? "/api/trucks" : null;
-  const optionalVehicle = !needsBus && !needsTruck && (user?.role === "bus-driver" || user?.role === "truck-driver" || user?.role === "supervisor" || isAdmin);
+  const optionalVehicle = !needsBus && !needsTruck && (user?.role === "bus-driver" || user?.role === "truck-driver" || isAdmin);
   const effectiveVehiclePath = vehiclePath ?? (optionalVehicle ? (user?.role === "truck-driver" ? "/api/trucks" : "/api/buses") : null);
 
   const companies = useQuery({ queryKey: ["companies-all"], queryFn: () => api.get<PagedResult<{ id: number; name: string }>>("/api/companies?pageSize=100"), enabled: isAdmin });
@@ -175,7 +175,7 @@ const ReportDetail = ({ id, onClose }: { id: number; onClose: () => void }) => {
   const { t, language } = useLanguage();
   const { user } = useAuth();
   const qc = useQueryClient();
-  const manager = user?.role === "admin" || user?.role === "supervisor";
+  const manager = user?.role === "admin";
   const q = useQuery({ queryKey: ["reports", "detail", id], queryFn: () => api.get<ReportDetailDto>(`/api/reports/${id}`) });
   const contacts = useQuery({ queryKey: ["contacts"], queryFn: () => api.get<ContactDto[]>("/api/conversations/contacts"), enabled: manager });
   const [note, setNote] = useState("");

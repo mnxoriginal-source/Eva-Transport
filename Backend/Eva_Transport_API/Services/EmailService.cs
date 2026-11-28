@@ -72,7 +72,6 @@ namespace Eva_Transport_API.Services
     /// <summary>Builds the transactional emails. All user-provided values are HTML-encoded.</summary>
     public interface IAccountEmails
     {
-        Task SendInvitationAsync(string email, string name, string token, DateTime expiresAt, CancellationToken ct = default);
         Task SendPasswordResetAsync(string email, string name, string userId, string token, CancellationToken ct = default);
         Task SendPasswordChangedAsync(string email, string name, CancellationToken ct = default);
         Task SendAccountStatusAsync(string email, string name, bool active, CancellationToken ct = default);
@@ -81,16 +80,6 @@ namespace Eva_Transport_API.Services
     public sealed class AccountEmails(IEmailSender sender, IOptions<AppOptions> app) : IAccountEmails
     {
         private string Base => app.Value.FrontendBaseUrl.TrimEnd('/');
-
-        public Task SendInvitationAsync(string email, string name, string token, DateTime expiresAt, CancellationToken ct = default)
-        {
-            var link = $"{Base}/accept-invitation?token={Uri.EscapeDataString(token)}";
-            var body = Layout(name,
-                "An EVA Transport account has been created for you by an administrator.",
-                "Set your password", link,
-                $"This link expires on {expiresAt:yyyy-MM-dd HH:mm} UTC and can be used once. If you did not expect this email you can ignore it.");
-            return sender.SendAsync(email, name, "You're invited to EVA Transport", body, ct);
-        }
 
         public Task SendPasswordResetAsync(string email, string name, string userId, string token, CancellationToken ct = default)
         {

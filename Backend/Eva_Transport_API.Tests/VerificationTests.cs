@@ -55,34 +55,11 @@ namespace Eva_Transport_API.Tests
         // ───────────── Authentication ─────────────
 
         [Fact]
-        public async Task Expired_invitation_cannot_be_used_and_resend_issues_a_working_link()
-        {
-            var admin = await f.AdminAsync();
-            var email = $"expired-{Guid.NewGuid():N}@eva.test";
-            var u = await admin.PostOk("/api/users", new { fullName = "Expired Invite", email, role = "Admin" }, HttpStatusCode.Created);
-            var userId = u.GetProperty("id").GetString()!;
-            var token = f.InvitationToken(email);
-
-            using (var db = Db(out var scope))
-            using (scope)
-                await db.AccountInvitations.Where(i => i.UserId == userId).ExecuteUpdateAsync(s => s.SetProperty(i => i.ExpiresAt, DateTime.UtcNow.AddMinutes(-1)));
-
-            Assert.Equal(HttpStatusCode.BadRequest, (await f.Client().PostAsJsonAsync("/api/auth/invitations/validate", new { token })).StatusCode);
-            Assert.Equal(HttpStatusCode.BadRequest, (await f.Client().PostAsJsonAsync("/api/auth/invitations/accept", new { token, password = "Valid#Pass12" })).StatusCode);
-            Assert.Equal(HttpStatusCode.Unauthorized, (await f.Client().PostAsJsonAsync("/api/auth/login", new { email, password = "Valid#Pass12" })).StatusCode);
-
-            await admin.PostOk($"/api/users/{userId}/resend-invitation", new { });
-            var fresh = f.InvitationToken(email);
-            (await f.Client().PostAsJsonAsync("/api/auth/invitations/accept", new { token = fresh, password = "Valid#Pass12" })).EnsureSuccessStatusCode();
-            await f.LoginAsync(email, "Valid#Pass12");
-        }
-
-        [Fact]
         public async Task Deleted_user_loses_access_immediately_and_is_removed_from_the_database()
         {
             var admin = await f.AdminAsync();
             var company = (await admin.PostOk("/api/companies", new { name = "Del Co " + Guid.NewGuid().ToString("N")[..6], address = "Giza", phone = "0201111111" }, HttpStatusCode.Created)).Id();
-            var (client, userId) = await f.CreateUserAsync(admin, "Supervisor", company);
+            var (client, userId) = await f.CreateUserAsync(admin, "Admin", company);
             var email = (await admin.GetOk("/api/users/" + userId)).GetProperty("email").GetString()!;
             await client.GetOk("/api/auth/me");
 
@@ -135,6 +112,23 @@ namespace Eva_Transport_API.Tests
                 c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tok);
                 Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync("/api/users")).StatusCode);
             }
+        }
+
+        [Fact]
+        public async Task Supervisor_accounts_can_no_longer_be_created_or_assigned()
+        {
+            var admin = await f.AdminAsync();
+            var company = (await admin.PostOk("/api/companies", new { name = "NoSup " + Guid.NewGuid().ToString("N")[..6], address = "Giza", phone = "0201111111" }, HttpStatusCode.Created)).Id();
+            var create = await admin.PostAsJsonAsync("/api/users", new { fullName = "Would Be Supervisor", email = $"sup-{Guid.NewGuid():N}@eva.test", role = "Supervisor", companyId = company });
+            Assert.Equal(HttpStatusCode.BadRequest, create.StatusCode);
+            Assert.Contains("no longer available", await create.Content.ReadAsStringAsync());
+
+            var (_, userId) = await f.CreateUserAsync(admin, "Admin", company);
+            var promote = await admin.PutAsJsonAsync($"/api/users/{userId}", new { fullName = "Promoted", role = "Supervisor", companyId = company });
+            Assert.Equal(HttpStatusCode.BadRequest, promote.StatusCode);
+            using var db = Db(out var scope);
+            using (scope)
+                Assert.False(await db.UserRoles.AnyAsync(ur => ur.UserId == userId && db.Roles.Any(r => r.Id == ur.RoleId && r.Name == "Supervisor")));
         }
 
         [Fact]
@@ -225,8 +219,8 @@ namespace Eva_Transport_API.Tests
                 Assert.True(ok.Contains(res.StatusCode), $"POST {url} → {(int)res.StatusCode}: {await res.Content.ReadAsStringAsync()}");
             }
 
-            // Supervisor: manages employees and trips of own company; not fleet, drivers, users, companies.
-            await Expect(s.Supervisor, "/api/employees", emp, HttpStatusCode.Created);
+            // Legacy supervisor: manages trips of own company; accounts/employees, fleet, drivers, users and companies are admin-only.
+            await Expect(s.Supervisor, "/api/employees", emp, HttpStatusCode.Forbidden);
             await Expect(s.Supervisor, "/api/bus-trips", busTrip, HttpStatusCode.Created);
             await Expect(s.Supervisor, "/api/buses", bus, HttpStatusCode.Forbidden);
             await Expect(s.Supervisor, "/api/bus-drivers", new { name = "X", type = "D", licenseNumber = "LX-1", phone = "0101010101" }, HttpStatusCode.Forbidden);
@@ -250,7 +244,7 @@ namespace Eva_Transport_API.Tests
             Assert.Equal(HttpStatusCode.Forbidden, (await s.Supervisor.DeleteAsync($"/api/reports/{0}")).StatusCode);
             // Supervisor broadcast reaches only own company.
             var sent = await s.Supervisor.PostOk("/api/notifications/broadcast", new { title = "Shift change", message = "Tomorrow", companyId = 999999 });
-            Assert.Equal(3, sent.GetProperty("recipients").GetInt32()); // bus driver, truck driver, employee of own company
+            Assert.Equal(4, sent.GetProperty("recipients").GetInt32()); // bus driver, truck driver, both employees of own company (every new employee has a login)
         }
 
         // ───────────── CRUD persistence (checked directly in SQL Server) ─────────────
@@ -280,8 +274,8 @@ namespace Eva_Transport_API.Tests
                 // Update company, truck, driver, employee.
                 await (await s.Admin.PutAsJsonAsync($"/api/companies/{s.CompanyId}", new { name = $"Renamed {s.CompanyId}-{Guid.NewGuid():N}"[..30], address = "Alexandria", phone = "0301234567", isActive = true })).EnsureOk();
                 await (await s.Admin.PutAsJsonAsync($"/api/trucks/{s.TruckId}", new { plateNumber = $"UPD-{s.TruckId}-X", capacity = 8000, model = "MAN", isActive = false, driverIds = Array.Empty<int>() })).EnsureOk();
-                await (await s.Admin.PutAsJsonAsync($"/api/bus-drivers/{s.BusDriverId}", new { name = "Renamed Driver", type = "E", licenseNumber = $"NEW-{s.BusDriverId}-{s.CompanyId}", phone = "01299999999", isActive = true })).EnsureOk();
-                await (await s.Supervisor.PutAsJsonAsync($"/api/employees/{s.Employee2Id}", new { name = "Mona Updated", phone = "01100000002", pickupLocation = "Zamalek", department = "HR", isActive = true })).EnsureOk();
+                await (await s.Admin.PutAsJsonAsync($"/api/bus-drivers/{s.BusDriverId}", new { name = "Renamed Driver", type = "E", licenseNumber = $"NEW-{s.BusDriverId}-{s.CompanyId}", phone = "01299999999", isActive = true, vehicleId = s.BusId })).EnsureOk();
+                await (await s.Admin.PutAsJsonAsync($"/api/employees/{s.Employee2Id}", new { name = "Mona Updated", phone = "01100000002", pickupLocation = "Zamalek", department = "HR", isActive = true })).EnsureOk();
                 db.ChangeTracker.Clear();
                 Assert.Equal("Alexandria", (await db.Companies.SingleAsync(c => c.Id == s.CompanyId)).Address);
                 var truck = await db.Trucks.Include(t => t.truckDrivers).SingleAsync(t => t.Id == s.TruckId);
@@ -332,8 +326,9 @@ namespace Eva_Transport_API.Tests
                 Assert.True(await db.Buses.AnyAsync(b => b.Id == extraBus));
                 Assert.Equal(HttpStatusCode.NoContent, (await s.Admin.DeleteAsync($"/api/buses/{extraBus}")).StatusCode);
                 Assert.False(await db.Buses.AnyAsync(b => b.Id == extraBus));
-                Assert.Equal(HttpStatusCode.NoContent, (await s.Supervisor.DeleteAsync($"/api/employees/{s.Employee2Id}")).StatusCode);
+                Assert.Equal(HttpStatusCode.NoContent, (await s.Admin.DeleteAsync($"/api/employees/{s.Employee2Id}")).StatusCode);
                 Assert.False(await db.Employees.AnyAsync(e => e.Id == s.Employee2Id));
+                Assert.False(await db.Users.AnyAsync(u => u.EmployeeId == s.Employee2Id)); // its login is removed too
             }
         }
 

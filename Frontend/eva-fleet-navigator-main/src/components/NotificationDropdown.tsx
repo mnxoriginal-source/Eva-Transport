@@ -23,7 +23,7 @@ export function tabForLink(link: string | null, role: string | undefined): strin
   if (!link) return null;
   if (link.startsWith("/messages")) return "messages";
   if (link.startsWith("/reports")) return role === "worker" ? "report" : "reports";
-  if (link.startsWith("/maintenance")) return role === "admin" || role === "supervisor" ? "maintenance" : "reports";
+  if (link.startsWith("/maintenance")) return role === "admin" ? "maintenance" : "reports";
   if (link.startsWith("/trips/truck")) return role === "truck-driver" ? "deliveries" : "trips";
   if (link.startsWith("/trips/bus")) return role === "bus-driver" ? "workers" : role === "worker" ? "dashboard" : "trips";
   return null;

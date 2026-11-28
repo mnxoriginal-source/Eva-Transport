@@ -12,7 +12,7 @@ namespace Eva_Transport_API.DTOs
     public record BusTripDto(int Id, DateTime TripDate, DateTime StartTime, DateTime EndTime, TripStatus Status, string? StatusNote,
         string? RouteName, GeoPoint? Start, GeoPoint? Destination, DateTime? ActualStartTime, DateTime? ActualEndTime,
         int BusId, string BusPlateNumber, int CompanyId, int? BusDriverId, string? BusDriverName, string? BusDriverUserId,
-        int EmployeeCount, IReadOnlyList<TripEmployeeDto>? Employees);
+        int EmployeeCount, IReadOnlyList<TripEmployeeDto>? Employees, string? BusDriverPhone = null);
 
     public class BusTripRequest
     {

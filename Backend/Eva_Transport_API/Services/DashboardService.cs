@@ -118,7 +118,7 @@ namespace Eva_Transport_API.Services
             if (empId is null) return new EmployeeDashboardDto(null, null, [], unread);
             var e = await db.Employees.AsNoTracking().Where(x => x.Id == empId)
                 .Select(x => new EmployeeDto(x.Id, x.Name, x.Phone, x.Email, x.Department, x.IsActive, x.PickupLocation, x.PickupLatitude, x.PickupLongitude,
-                    x.CompanyId, x.company!.Name, true)).FirstOrDefaultAsync(ct);
+                    x.CompanyId, x.company!.Name, true, me.UserId)).FirstOrDefaultAsync(ct);
             var now = DateTime.UtcNow;
             var trips = db.BusTrips.AsNoTracking().Where(t => t.tripEmployees!.Any(a => a.EmployeeId == empId) && TripRules.Open.Contains(t.TripStatus) && t.EndTime >= now.AddHours(-12));
             var next = await trips.OrderBy(t => TripRules.Running.Contains(t.TripStatus) ? 0 : 1).ThenBy(t => t.StartTime).Select(BusTripService.ToDto(db, false)).FirstOrDefaultAsync(ct);

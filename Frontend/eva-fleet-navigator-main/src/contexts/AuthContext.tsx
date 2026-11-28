@@ -3,14 +3,14 @@ import { api, refreshSession, session } from "@/lib/api";
 import { startRealtime, stopRealtime } from "@/lib/realtime";
 import type { ApiRole, AuthResponse, MeDto } from "@/lib/types";
 
-/** Roles shown on the public landing / introduction pages. */
-export type UserRole = "worker" | "bus-driver" | "truck-driver" | "admin";
-/** Roles of signed-in users (adds the Supervisor portal). */
-export type AppRole = UserRole | "supervisor";
+/** Roles shown on the public landing / introduction pages (the admin signs in from /login only). */
+export type UserRole = "worker" | "bus-driver" | "truck-driver";
+/** Roles of signed-in users. */
+export type AppRole = UserRole | "admin";
 
 const fromApiRole: Record<ApiRole, AppRole> = {
   Admin: "admin",
-  Supervisor: "supervisor",
+  Supervisor: "admin", // legacy role (none exist; new ones are refused by the API) – shown as Admin
   BusDriver: "bus-driver",
   TruckDriver: "truck-driver",
   Employee: "worker",
@@ -21,7 +21,6 @@ export const roleHome: Record<AppRole, string> = {
   "bus-driver": "/bus-driver",
   "truck-driver": "/truck-driver",
   admin: "/admin",
-  supervisor: "/supervisor",
 };
 
 export interface User {
@@ -36,6 +35,8 @@ export interface User {
   busDriverId: number | null;
   truckDriverId: number | null;
   phoneNumber: string | null;
+  /** Still using the administrator's password: only the change-password screen is available. */
+  mustChangePassword: boolean;
 }
 
 const toUser = (me: MeDto): User => ({
@@ -50,6 +51,7 @@ const toUser = (me: MeDto): User => ({
   busDriverId: me.busDriverId,
   truckDriverId: me.truckDriverId,
   phoneNumber: me.phoneNumber,
+  mustChangePassword: !!me.mustChangePassword,
 });
 
 interface AuthContextType {
@@ -89,7 +91,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   // One real-time connection while signed in.
-  const userId = user?.id;
+  // Not while the first-login password change is pending: the server refuses everything else until then.
+  const userId = user && !user.mustChangePassword ? user.id : undefined;
   useEffect(() => {
     if (!userId) return;
     startRealtime();

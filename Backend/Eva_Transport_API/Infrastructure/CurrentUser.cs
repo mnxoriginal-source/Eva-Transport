@@ -3,6 +3,34 @@ using Eva_Transport_API.Models;
 
 namespace Eva_Transport_API.Infrastructure
 {
+    /// <summary>
+    /// While the access token carries <see cref="EvaClaims.MustChangePassword"/>, only the endpoints needed to sign in,
+    /// read the own account, change the password and sign out are reachable. Everything else (API and SignalR) is refused.
+    /// </summary>
+    public static class PasswordChangeGate
+    {
+        private static readonly (string Method, string Path)[] Allowed =
+        [
+            ("GET", "/api/auth/me"),
+            ("POST", "/api/auth/change-password"),
+            ("POST", "/api/auth/logout"),
+            ("POST", "/api/auth/logout-all"),
+            ("POST", "/api/auth/refresh"),
+            ("POST", "/api/auth/login"),
+        ];
+
+        public static bool IsAllowed(string method, string path) =>
+            Allowed.Any(a => string.Equals(a.Method, method, StringComparison.OrdinalIgnoreCase) && string.Equals(a.Path, path.TrimEnd('/'), StringComparison.OrdinalIgnoreCase));
+
+        public static IApplicationBuilder UsePasswordChangeGate(this IApplicationBuilder app) => app.Use(async (ctx, next) =>
+        {
+            if (ctx.User.Identity?.IsAuthenticated == true && ctx.User.HasClaim(EvaClaims.MustChangePassword, "true")
+                && !HttpMethods.IsOptions(ctx.Request.Method) && !IsAllowed(ctx.Request.Method, ctx.Request.Path.Value ?? ""))
+                throw new PasswordChangeRequiredException();
+            await next();
+        });
+    }
+
     public static class EvaClaims
     {
         public const string CompanyId = "company_id";
@@ -10,6 +38,10 @@ namespace Eva_Transport_API.Infrastructure
         public const string BusDriverId = "bus_driver_id";
         public const string TruckDriverId = "truck_driver_id";
         public const string FullName = "name";
+        /// <summary>JWT claim present while the user must replace the password the administrator gave them.</summary>
+        public const string MustChangePassword = "pwd_change";
+        /// <summary>Identity user claim (AspNetUserClaims) that marks the same state – no schema change needed.</summary>
+        public const string MustChangePasswordUserClaim = "eva:must_change_password";
     }
 
     public interface ICurrentUser

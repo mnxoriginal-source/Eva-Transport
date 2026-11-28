@@ -35,18 +35,26 @@ export const session = {
 export class ApiError extends Error {
   status: number;
   fieldErrors?: Record<string, string[]>;
-  constructor(status: number, message: string, fieldErrors?: Record<string, string[]>) {
+  /** Machine-readable reason, e.g. "vehicle_assigned". */
+  code?: string;
+  /** The whole ProblemDetails body (extra values such as "assignedTo"). */
+  extra: Record<string, unknown>;
+  constructor(status: number, message: string, fieldErrors?: Record<string, string[]>, extra: Record<string, unknown> = {}) {
     super(message);
     this.status = status;
     this.fieldErrors = fieldErrors;
+    this.extra = extra;
+    this.code = typeof extra.code === "string" ? extra.code : undefined;
   }
 }
 
 async function toApiError(res: Response): Promise<ApiError> {
   let message = res.status === 429 ? "Too many requests. Please wait a moment and try again." : `Request failed (${res.status})`;
   let fieldErrors: Record<string, string[]> | undefined;
+  let extra: Record<string, unknown> = {};
   try {
     const data = await res.json();
+    if (data && typeof data === "object") extra = data;
     if (data?.errors && typeof data.errors === "object") {
       fieldErrors = data.errors;
       const first = Object.values(data.errors as Record<string, string[]>).flat()[0];
@@ -56,7 +64,7 @@ async function toApiError(res: Response): Promise<ApiError> {
   } catch {
     /* non-JSON body */
   }
-  return new ApiError(res.status, message, fieldErrors);
+  return new ApiError(res.status, message, fieldErrors, extra);
 }
 
 /** Refreshes the access token using the httpOnly refresh cookie. Returns null when there is no valid session. */

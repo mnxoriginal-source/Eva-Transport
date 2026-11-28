@@ -1,7 +1,9 @@
 /** TypeScript mirrors of the API DTOs (Backend/Eva_Transport_API/DTOs). Enums are serialised as strings. */
 
+/** "Supervisor" can still come from the server for legacy accounts; it is no longer offered anywhere in the UI. */
 export type ApiRole = "Admin" | "Supervisor" | "BusDriver" | "TruckDriver" | "Employee";
-export const API_ROLES: ApiRole[] = ["Admin", "Supervisor", "BusDriver", "TruckDriver", "Employee"];
+/** The four roles the owner uses (Supervisor was merged into Admin). */
+export const API_ROLES: ApiRole[] = ["Admin", "BusDriver", "TruckDriver", "Employee"];
 export type TripStatus = "Scheduled" | "InProgress" | "Delayed" | "Completed" | "Cancelled";
 export const TRIP_STATUSES: TripStatus[] = ["Scheduled", "InProgress", "Delayed", "Completed", "Cancelled"];
 export type PickupStatus = "Waiting" | "PickedUp" | "Absent" | "DroppedOff";
@@ -38,6 +40,8 @@ export interface MeDto {
   phoneNumber: string | null;
   createdAt: string;
   lastLoginAt: string | null;
+  /** Non-admins must replace the administrator's password at first sign-in (and after a reset). */
+  mustChangePassword: boolean;
 }
 
 export interface AuthResponse {
@@ -48,9 +52,32 @@ export interface AuthResponse {
 
 export interface UserDto extends Omit<MeDto, "role"> {
   role: ApiRole;
-  emailConfirmed: boolean;
-  invitationPending: boolean;
-  invitationExpiresAt: string | null;
+}
+
+/** One login plus its employee / driver record (GET /api/users/{id}). */
+export interface AccountDto {
+  id: string;
+  fullName: string;
+  email: string;
+  role: ApiRole;
+  isActive: boolean;
+  mustChangePassword: boolean;
+  companyId: number | null;
+  companyName: string | null;
+  phoneNumber: string | null;
+  createdAt: string;
+  lastLoginAt: string | null;
+  employeeId: number | null;
+  department: string | null;
+  pickupLocation: string | null;
+  pickupLatitude: number | null;
+  pickupLongitude: number | null;
+  busDriverId: number | null;
+  truckDriverId: number | null;
+  licenseType: string | null;
+  licenseNumber: string | null;
+  vehicleId: number | null;
+  vehiclePlateNumber: string | null;
 }
 
 export interface CompanyDto {
@@ -79,6 +106,7 @@ export interface EmployeeDto {
   companyId: number;
   companyName: string | null;
   hasAccount: boolean;
+  userId: string | null;
 }
 
 export interface DriverRef { id: number; name: string; phone: string }
@@ -115,6 +143,7 @@ export interface DriverDto {
   companyName: string | null;
   vehicles: VehicleRef[];
   hasAccount: boolean;
+  userId: string | null;
 }
 
 export interface GeoPoint { latitude: number; longitude: number; name: string | null }
@@ -150,6 +179,8 @@ export interface BusTripDto {
   busDriverId: number | null;
   busDriverName: string | null;
   busDriverUserId: string | null;
+  /** So passengers can call their driver. */
+  busDriverPhone: string | null;
   employeeCount: number;
   employees: TripEmployeeDto[] | null;
 }
@@ -346,6 +377,5 @@ export interface TruckDriverDashboardDto {
 export interface EmployeeTransportDto { trip: BusTripDto; pickupStatus: PickupStatus; busLocation: VehicleMapDto | null }
 export interface EmployeeDashboardDto { employee: EmployeeDto | null; nextTrip: EmployeeTransportDto | null; upcomingTrips: BusTripDto[]; unreadNotifications: number }
 export interface SystemStatusDto { emailProvider: string; emailConfigured: boolean; geocodingProvider: string; setupEnabled: boolean; environment: string; serverTimeUtc: string }
-export interface InvitationInfoDto { fullName: string; email: string; role: ApiRole; companyName: string | null; expiresAt: string }
 export interface GeocodeResultDto { displayName: string; latitude: number; longitude: number }
 export interface SetupStatusDto { requiresSetup: boolean; setupEnabled: boolean }

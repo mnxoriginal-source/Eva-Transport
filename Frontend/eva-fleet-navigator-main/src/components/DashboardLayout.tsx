@@ -12,6 +12,7 @@ import evaLogo from "@/assets/eva-logo.png";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import ThemeToggle from "@/components/ThemeToggle";
 import NotificationDropdown from "@/components/NotificationDropdown";
+import SignOutDialog from "@/components/SignOutDialog";
 import { onRealtimeStatus, ConnectionStatus } from "@/lib/realtime";
 
 type NavItem = { labelKey: TranslationKey; icon: React.ElementType; id: string };
@@ -72,23 +73,6 @@ export const roleConfig: Record<AppRole, { labelKey: TranslationKey; icon: React
       { labelKey: "nav.settings", icon: Settings, id: "settings" },
     ],
   },
-  supervisor: {
-    labelKey: "role.supervisor",
-    icon: Eye,
-    nav: [
-      { labelKey: "nav.dashboard", icon: Home, id: "dashboard" },
-      { labelKey: "nav.tracking", icon: MapPin, id: "map" },
-      { labelKey: "nav.employees", icon: IdCard, id: "employees" },
-      { labelKey: "nav.trips", icon: Route, id: "trips" },
-      { labelKey: "nav.fleet", icon: Bus, id: "fleet" },
-      { labelKey: "nav.drivers", icon: User, id: "drivers" },
-      { labelKey: "nav.reports", icon: FileText, id: "reports" },
-      { labelKey: "nav.maintenance", icon: Wrench, id: "maintenance" },
-      { labelKey: "nav.analytics", icon: BarChart3, id: "analytics" },
-      { labelKey: "nav.messages", icon: MessageSquare, id: "messages" },
-      { labelKey: "nav.notifications", icon: Bell, id: "notifications" },
-    ],
-  },
 };
 
 interface Props {
@@ -103,12 +87,13 @@ const statusColor: Record<ConnectionStatus, string> = {
 };
 
 const DashboardLayout = ({ children }: Props) => {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [rt, setRt] = useState<ConnectionStatus>("disconnected");
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
   useEffect(() => onRealtimeStatus(setRt), []);
 
   if (!user) return null;
@@ -118,10 +103,6 @@ const DashboardLayout = ({ children }: Props) => {
   const activeTab = config.nav.some((n) => n.id === requested) ? requested : "dashboard";
   const setActiveTab = (tab: string) => setParams(tab === "dashboard" ? {} : { tab }, { replace: false });
 
-  const handleLogout = async () => {
-    await logout();
-    navigate("/");
-  };
 
   const rtLabel = rt === "connected" ? t("common.live") : rt === "disconnected" ? t("common.offline") : t("common.reconnecting");
 
@@ -197,12 +178,13 @@ const DashboardLayout = ({ children }: Props) => {
             >
               <UserCircle className="w-4 h-4" />
             </button>
-            <button onClick={handleLogout} className="text-muted-foreground hover:text-destructive transition-colors" aria-label="Logout" title="Logout">
+            <button onClick={() => setConfirmSignOut(true)} className="text-muted-foreground hover:text-destructive transition-colors" aria-label={t("logout.confirm")} title={t("logout.confirm")}>
               <LogOut className="w-4 h-4" />
             </button>
           </div>
         </div>
       </aside>
+      <SignOutDialog open={confirmSignOut} onOpenChange={setConfirmSignOut} onSignedOut={() => navigate("/")} />
 
       {/* Main */}
       <main className="flex-1 min-w-0 flex flex-col overflow-hidden">

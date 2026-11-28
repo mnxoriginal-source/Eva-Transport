@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useAuth, roleHome } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowRight, Mail, Lock, UserIcon, Eye, EyeOff, CheckCircle, Loader2 } from "lucide-react";
 import evaLogo from "@/assets/eva-logo.png";
@@ -10,25 +10,24 @@ import LanguageSwitcher from "@/components/LanguageSwitcher";
 import ThemeToggle from "@/components/ThemeToggle";
 import { api, errorMessage } from "@/lib/api";
 import type { SetupStatusDto } from "@/lib/types";
+import { roleLabelKey } from "@/lib/roles";
+import SignOutDialog from "@/components/SignOutDialog";
 
-const roleLabelKeys: Record<string, "role.worker" | "role.bus" | "role.truck" | "role.admin"> = {
+const roleLabelKeys: Record<string, "role.worker" | "role.bus" | "role.truck"> = {
   worker: "role.worker",
   "bus-driver": "role.bus",
   "truck-driver": "role.truck",
-  admin: "role.admin",
 };
 
 /**
- * Sign-in against the API. There is no public registration: accounts are created by an
- * administrator and activated from the invitation email. The landing page's role choice is
- * informational only – the dashboard is chosen from the role stored on the server.
+ * Sign-in against the API. There is no public registration: accounts are created by the
+ * administrator. The form is always shown (also when a session exists – see the card above it),
+ * and after sign-in the dashboard is chosen only from the role stored on the server.
  */
 const LoginPage = () => {
   const { user, pendingRole, setPendingRole, login } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
-  // "isRegister" is kept for the existing animations; it now means "forgot password" mode.
-  const [isRegister, setIsRegister] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -37,6 +36,7 @@ const LoginPage = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [requiresSetup, setRequiresSetup] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
 
   useEffect(() => {
     api.get<SetupStatusDto>("/api/setup/status", { skipAuthRefresh: true })
@@ -44,26 +44,10 @@ const LoginPage = () => {
       .catch(() => undefined);
   }, []);
 
-  if (user && !isSuccess) return <Navigate to={roleHome[user.role]} replace />;
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setInfo("");
-
-    if (isRegister) {
-      if (!email) return setError(t("login.error.fields"));
-      setIsLoading(true);
-      try {
-        await api.post("/api/auth/forgot-password", { email: email.trim() }, { skipAuthRefresh: true });
-        setInfo(t("auth.forgot.sent"));
-      } catch (err) {
-        setError(errorMessage(err));
-      } finally {
-        setIsLoading(false);
-      }
-      return;
-    }
 
     if (!email || !password) {
       setError(t("login.error.fields"));
@@ -75,7 +59,7 @@ const LoginPage = () => {
       const signedIn = await login(email.trim(), password);
       setIsSuccess(true);
       await new Promise((r) => setTimeout(r, 600));
-      navigate(roleHome[signedIn.role], { replace: true });
+      navigate(signedIn.mustChangePassword ? "/change-password" : roleHome[signedIn.role], { replace: true });
     } catch (err) {
       setError(errorMessage(err) || t("auth.invalid"));
     } finally {
@@ -83,16 +67,10 @@ const LoginPage = () => {
     }
   };
 
-  const toggleMode = () => {
-    setIsRegister(!isRegister);
-    setError("");
-    setInfo("");
-  };
-
   const formVariants = {
-    enter: { opacity: 0, x: isRegister ? 40 : -40, scale: 0.98 },
+    enter: { opacity: 0, x: -40, scale: 0.98 },
     center: { opacity: 1, x: 0, scale: 1 },
-    exit: { opacity: 0, x: isRegister ? -40 : 40, scale: 0.98 },
+    exit: { opacity: 0, x: 40, scale: 0.98 },
   };
 
   return (
@@ -206,13 +184,13 @@ const LoginPage = () => {
 
           <AnimatePresence mode="wait">
             <motion.h1
-              key={isRegister ? "forgot" : "signin"}
+              key="signin"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               className="font-display text-2xl sm:text-3xl font-bold mb-1"
             >
-              {isRegister ? t("auth.forgot.title") : t("login.signin")}
+              {t("login.signin")}
             </motion.h1>
           </AnimatePresence>
 
@@ -238,10 +216,30 @@ const LoginPage = () => {
             </motion.div>
           )}
 
+          {/* Existing session: never redirect automatically – let the visitor choose. */}
+          {user && !isSuccess && (
+            <div className="mb-8 p-4 rounded-xl border border-primary/30 bg-primary/5 space-y-3" data-testid="signed-in-card">
+              <p className="text-sm">
+                {t("auth.signedInAs")} <span className="font-semibold">{user.name}</span> ({t(roleLabelKey[user.role])}).
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => navigate(user.mustChangePassword ? "/change-password" : roleHome[user.role])}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:opacity-90">
+                  {t("auth.continueDashboard")} <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+                <button type="button" onClick={() => setConfirmSignOut(true)}
+                  className="px-4 py-2 rounded-lg border border-border text-xs font-medium hover:bg-secondary">
+                  {t("auth.switchAccount")}
+                </button>
+              </div>
+            </div>
+          )}
+          <SignOutDialog open={confirmSignOut} onOpenChange={setConfirmSignOut} />
+
           {/* Animated form */}
           <AnimatePresence mode="wait">
             <motion.form
-              key={isRegister ? "forgot-form" : "login-form"}
+              key="login-form"
               variants={formVariants}
               initial="enter"
               animate="center"
@@ -251,7 +249,6 @@ const LoginPage = () => {
               className="space-y-5"
               noValidate
             >
-              {isRegister && <p className="text-sm text-muted-foreground">{t("auth.forgot.desc")}</p>}
 
               <div>
                 <label htmlFor="login-email" className="block text-xs tracking-[0.15em] uppercase text-muted-foreground mb-3">{t("login.email")}</label>
@@ -269,8 +266,7 @@ const LoginPage = () => {
                 </div>
               </div>
 
-              {!isRegister && (
-                <div>
+              <div>
                   <label htmlFor="login-password" className="block text-xs tracking-[0.15em] uppercase text-muted-foreground mb-3">{t("login.password")}</label>
                   <div className="relative group">
                     <Lock className="absolute left-0 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
@@ -292,8 +288,7 @@ const LoginPage = () => {
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
-                </div>
-              )}
+              </div>
 
               <AnimatePresence>
                 {error && (
@@ -314,12 +309,8 @@ const LoginPage = () => {
                 )}
               </AnimatePresence>
 
-              {/* Forgot Password */}
-              <div className="text-right">
-                <button type="button" onClick={toggleMode} className="text-xs text-primary hover:underline">
-                  {isRegister ? t("auth.backToLogin") : t("login.forgot")}
-                </button>
-              </div>
+              {/* No self-service reset: the administrator sets passwords (email is not configured). */}
+              <p className="text-xs text-muted-foreground text-right" data-testid="ask-admin">{t("auth.askAdmin")}</p>
 
               <motion.button
                 type="submit"
@@ -332,7 +323,7 @@ const LoginPage = () => {
                   <Loader2 className="w-5 h-5 animate-spin" />
                 ) : (
                   <>
-                    {isRegister ? t("auth.forgot.send") : t("login.submit.signin")}
+                    {t("login.submit.signin")}
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}

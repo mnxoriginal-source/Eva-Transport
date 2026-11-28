@@ -127,11 +127,12 @@ namespace Eva_Transport_API.Services
         Task DeleteAsync(int id, CancellationToken ct = default);
     }
 
-    public sealed class EmployeeService(AppDbContext db, ICurrentUser me) : IEmployeeService
+    public sealed class EmployeeService(AppDbContext db, ICurrentUser me, IUserService accounts) : IEmployeeService
     {
         private System.Linq.Expressions.Expression<Func<Employee, EmployeeDto>> ToDto => e =>
             new EmployeeDto(e.Id, e.Name, e.Phone, e.Email, e.Department, e.IsActive, e.PickupLocation, e.PickupLatitude, e.PickupLongitude,
-                e.CompanyId, e.company != null ? e.company.Name : null, db.Users.Any(u => u.EmployeeId == e.Id));
+                e.CompanyId, e.company != null ? e.company.Name : null, db.Users.Any(u => u.EmployeeId == e.Id),
+                db.Users.Where(u => u.EmployeeId == e.Id).Select(u => u.Id).FirstOrDefault());
 
         /// <summary>Employees visible to the caller.</summary>
         private IQueryable<Employee> Visible()
@@ -160,21 +161,35 @@ namespace Eva_Transport_API.Services
         public async Task<EmployeeDto> GetAsync(int id, CancellationToken ct = default)
             => await Visible().Where(e => e.Id == id).Select(ToDto).FirstOrDefaultAsync(ct) ?? throw new NotFoundException("Employee not found.");
 
+        /// <summary>Every new employee gets a login: the account service creates both in one transaction.</summary>
         public async Task<EmployeeDto> CreateAsync(EmployeeRequest req, CancellationToken ct = default)
         {
-            var companyId = me.RequireWriteCompany(req.CompanyId);
-            if (!await db.Companies.AnyAsync(c => c.Id == companyId, ct)) throw new BadRequestException("Company not found.");
-            var e = new Employee { CompanyId = companyId };
-            Apply(e, req);
-            db.Employees.Add(e);
-            await db.SaveChangesAsync(ct);
-            return await GetAsync(e.Id, ct);
+            if (string.IsNullOrWhiteSpace(req.Email)) throw new FieldException("Email", "An email (the login) is required for new employees.");
+            if (string.IsNullOrWhiteSpace(req.Password)) throw new FieldException("Password", "A password is required for new employees.");
+            var account = await accounts.CreateAsync(ToAccount(req, req.CompanyId), ct);
+            return await GetAsync(account.EmployeeId!.Value, ct);
         }
+
+        private static AccountRequest ToAccount(EmployeeRequest r, int? companyId) => new()
+        {
+            Role = Roles.Employee, FullName = r.Name, Email = r.Email ?? "", Password = r.Password, PhoneNumber = r.Phone,
+            CompanyId = companyId, IsActive = r.IsActive, Department = r.Department,
+            PickupLocation = r.PickupLocation, PickupLatitude = r.PickupLatitude, PickupLongitude = r.PickupLongitude
+        };
 
         public async Task<EmployeeDto> UpdateAsync(int id, EmployeeRequest req, CancellationToken ct = default)
         {
             var e = await db.Employees.FindAsync([id], ct) ?? throw new NotFoundException("Employee not found.");
             me.EnsureCompany(e.CompanyId);
+            // Employees with a login are edited through their account (name, phone, email, pickup, active – all in one place).
+            if (await accounts.UserIdForRecordAsync(Roles.Employee, id, ct) is { } userId)
+            {
+                var current = await accounts.GetAsync(userId, ct);
+                var update = ToAccount(req, req.CompanyId ?? e.CompanyId);
+                if (string.IsNullOrWhiteSpace(update.Email)) update.Email = current.Email;
+                await accounts.UpdateAsync(userId, update, ct);
+                return await GetAsync(id, ct);
+            }
             if (req.CompanyId.HasValue && req.CompanyId != e.CompanyId)
             {
                 if (!me.IsAdmin) throw new ForbiddenException("You cannot move employees to another company.");
@@ -192,8 +207,8 @@ namespace Eva_Transport_API.Services
         {
             var e = await db.Employees.FindAsync([id], ct) ?? throw new NotFoundException("Employee not found.");
             me.EnsureCompany(e.CompanyId);
-            if (await db.Users.AnyAsync(u => u.EmployeeId == id, ct))
-                throw new ConflictException("This employee is linked to a user account. Delete or relink the account first.");
+            // Deleting an employee also deletes their login (blocked with 409 if the account has history).
+            if (await accounts.UserIdForRecordAsync(Roles.Employee, id, ct) is { } userId) { await accounts.DeleteAsync(userId, ct); return; }
             db.Employees.Remove(e); // trip assignments cascade
             await db.SaveChangesAsync(ct);
         }

@@ -223,6 +223,7 @@ namespace Eva_Transport_API
             app.UseCors("frontend");
             app.UseRateLimiter();
             app.UseAuthentication();
+            app.UsePasswordChangeGate();
             app.UseAuthorization();
 
             app.MapControllers();

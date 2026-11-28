@@ -16,7 +16,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Eva_Transport_API.Tests
 {
-    /// <summary>Captures outgoing emails so tests can follow invitation / reset links.</summary>
+    /// <summary>Captures outgoing emails so tests can follow password-reset links.</summary>
     public sealed class CapturingEmailSender : IEmailSender
     {
         public ConcurrentQueue<(string To, string Subject, string Body)> Sent { get; } = new();
@@ -101,27 +101,57 @@ namespace Eva_Transport_API.Tests
 
         public Task<HttpClient> AdminAsync() => LoginAsync(AdminEmail, AdminPassword);
 
-        /// <summary>Admin creates the account, the invitation email is followed and a password is set — exactly like a real user.</summary>
-        public async Task<(HttpClient Client, string UserId)> CreateUserAsync(HttpClient admin, string role, int? companyId,
-            int? employeeId = null, int? busDriverId = null, int? truckDriverId = null, string password = "User#Pass123")
+        /// <summary>Password the administrator gives a new non-admin account (must be changed at first sign-in).</summary>
+        public const string TempPassword = "Temp#Pass123";
+        /// <summary>Password the person chooses at first sign-in.</summary>
+        public const string UserPassword = "User#Pass123";
+
+        /// <summary>Admin creates an ADMIN account with email + password (admins are not forced to change it).</summary>
+        public async Task<(HttpClient Client, string UserId)> CreateUserAsync(HttpClient admin, string role, int? companyId, string password = UserPassword)
         {
-            var email = $"{role.ToLowerInvariant()}-{Guid.NewGuid():N}@eva.test";
-            var res = await admin.PostAsJsonAsync("/api/users", new { fullName = role + " User", email, role, companyId, employeeId, busDriverId, truckDriverId });
+            if (role != "Admin") throw new ArgumentException("Use the employee / driver endpoints (or CreateAccountAsync) for non-admin accounts.");
+            var email = $"admin-{Guid.NewGuid():N}@eva.test";
+            var res = await admin.PostAsJsonAsync("/api/users", new { role, fullName = "Second Admin", email, password, companyId });
             await res.EnsureStatus(HttpStatusCode.Created);
             var user = await res.Json();
-            var token = InvitationToken(email);
-            var anon = Client();
-            (await anon.PostAsJsonAsync("/api/auth/invitations/accept", new { token, password })).EnsureSuccessStatusCode();
             return (await LoginAsync(email, password), user.GetProperty("id").GetString()!);
         }
 
-        public string InvitationToken(string email)
+        /// <summary>First sign-in of a non-admin: log in with the administrator's password, then replace it – like a real user.</summary>
+        public async Task<HttpClient> SignInFirstTimeAsync(string email, string tempPassword = TempPassword, string newPassword = UserPassword)
         {
-            var body = Emails.LastBodyFor(email);
-            var m = Regex.Match(body, "accept-invitation\\?token=([^\"&<\\s]+)");
-            if (!m.Success) throw new InvalidOperationException("No invitation link in email");
-            return Uri.UnescapeDataString(m.Groups[1].Value);
+            var c = Client();
+            var res = await c.PostAsJsonAsync("/api/auth/login", new { email, password = tempPassword });
+            await res.EnsureOk();
+            var body = await res.Json();
+            if (!body.GetProperty("user").GetProperty("mustChangePassword").GetBoolean()) throw new InvalidOperationException("Expected a first-login password change.");
+            c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", body.GetProperty("accessToken").GetString());
+            var changed = await c.PostAsJsonAsync("/api/auth/change-password", new { currentPassword = tempPassword, newPassword });
+            await changed.EnsureOk();
+            var after = await changed.Json();
+            c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", after.GetProperty("accessToken").GetString());
+            return c;
         }
+
+        /// <summary>
+        /// Seeds a LEGACY Supervisor directly in the test database. The API no longer creates Supervisors
+        /// (merged into Admin), but the backend still enforces company-scoped permissions for any legacy
+        /// account, so those code paths keep their tests.
+        /// </summary>
+        public async Task<(HttpClient Client, string UserId)> CreateLegacySupervisorAsync(int companyId, string password = "User#Pass123")
+        {
+            var email = $"legacy-supervisor-{Guid.NewGuid():N}@eva.test";
+            using (var scope = Services.CreateScope())
+            {
+                var users = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<Eva_Transport_API.Models.Identity.ApplicationUser>>();
+                var u = new Eva_Transport_API.Models.Identity.ApplicationUser { UserName = email, Email = email, FullName = "Legacy Supervisor", CompanyId = companyId, EmailConfirmed = true };
+                var r = await users.CreateAsync(u, password);
+                if (!r.Succeeded) throw new InvalidOperationException(string.Join(" ", r.Errors.Select(e => e.Description)));
+                await users.AddToRoleAsync(u, "Supervisor");
+                return (await LoginAsync(email, password), u.Id);
+            }
+        }
+
     }
 
     [CollectionDefinition("api")]

@@ -11,7 +11,7 @@ namespace Eva_Transport_API.Services
 {
     public interface ITokenService
     {
-        (string Token, DateTime ExpiresAt) CreateAccessToken(ApplicationUser user, string role);
+        (string Token, DateTime ExpiresAt) CreateAccessToken(ApplicationUser user, string role, bool mustChangePassword = false);
         string CreateOpaqueToken();
     }
 
@@ -25,7 +25,7 @@ namespace Eva_Transport_API.Services
     {
         private readonly JwtOptions _opt = options.Value;
 
-        public (string Token, DateTime ExpiresAt) CreateAccessToken(ApplicationUser user, string role)
+        public (string Token, DateTime ExpiresAt) CreateAccessToken(ApplicationUser user, string role, bool mustChangePassword = false)
         {
             var expires = DateTime.UtcNow.AddMinutes(_opt.AccessTokenMinutes);
             var claims = new List<Claim>
@@ -36,6 +36,7 @@ namespace Eva_Transport_API.Services
                 new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")),
                 new("security_stamp", user.SecurityStamp ?? string.Empty),
             };
+            if (mustChangePassword) claims.Add(new(EvaClaims.MustChangePassword, "true"));
             if (user.CompanyId is { } c) claims.Add(new(EvaClaims.CompanyId, c.ToString()));
             if (user.EmployeeId is { } e) claims.Add(new(EvaClaims.EmployeeId, e.ToString()));
             if (user.BusDriverId is { } b) claims.Add(new(EvaClaims.BusDriverId, b.ToString()));

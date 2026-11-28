@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useMemo, useState } from "react";
+import { ReactNode, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Search, Trash2, MapPin, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -8,6 +8,10 @@ import { useLanguage, TranslationKey } from "@/contexts/LanguageContext";
 import { api, ApiError, errorMessage, qs } from "@/lib/api";
 import type { GeocodeResultDto, PagedResult } from "@/lib/types";
 import DataState, { Pager, inputClass } from "./DataState";
+import PasswordField from "./PasswordField";
+import { passwordOk } from "@/lib/password";
+
+const PickOnMap = lazy(() => import("./PickOnMap"));
 
 export type FormValues = Record<string, unknown>;
 export interface Option { value: string; label: string }
@@ -15,8 +19,11 @@ export interface Option { value: string; label: string }
 export interface FieldDef {
   key: string;
   label: TranslationKey;
-  type: "text" | "email" | "tel" | "number" | "textarea" | "checkbox" | "datetime" | "select" | "multiselect";
+  /** "password" also stores the confirmation under `${key}Confirm`. */
+  type: "text" | "email" | "tel" | "number" | "textarea" | "checkbox" | "datetime" | "select" | "multiselect" | "password";
   required?: boolean;
+  /** Dynamic "required" (overrides `required`). */
+  requiredWhen?: (form: FormValues, editing: boolean) => boolean;
   min?: number;
   max?: number;
   step?: number;
@@ -28,7 +35,12 @@ export interface FieldDef {
   disabledWhen?: (form: FormValues, editing: boolean) => boolean;
   /** Adds an address search that fills this text field and the given latitude/longitude fields. */
   geocode?: { lat: string; lng: string };
+  /** With `geocode`: also offer "pick on map" (click / drag a pin). */
+  mapPick?: boolean;
 }
+
+/** Ask before retrying when the API answers with this ProblemDetails code (e.g. a vehicle that is already assigned). */
+export interface ConflictConfirm { code: string; flag: string; title: TranslationKey; confirm: TranslationKey }
 
 export interface ColumnDef<T> { label: TranslationKey; render: (row: T) => ReactNode; className?: string }
 export interface FilterDef { key: string; label: TranslationKey; options: Option[] }
@@ -48,7 +60,11 @@ interface Props<T extends { id: number | string }> {
   filters?: FilterDef[];
   extraActions?: (row: T, refresh: () => void) => ReactNode;
   createLabel?: TranslationKey;
-  onCreated?: (row: T) => void;
+  /** Called after a successful create with the saved row and the submitted form values. */
+  onCreated?: (row: T, form: FormValues) => void;
+  confirmConflict?: ConflictConfirm;
+  /** Explains what a delete removes (default: generic text). */
+  deleteDescription?: (row: T) => ReactNode;
   /** Loads the full record before editing (list rows may be partial). */
   fetchDetail?: (row: T) => Promise<T>;
   pageSize?: number;
@@ -106,9 +122,15 @@ const FieldInput = ({ field, form, setValue, editing, error }: { field: FieldDef
   const value = form[field.key];
   const disabled = field.disabledWhen?.(form, editing) ?? false;
   const id = `f-${field.key}`;
+  const [showMap, setShowMap] = useState(false);
+  const required = field.requiredWhen ? field.requiredWhen(form, editing) : field.required;
 
   let control: ReactNode;
   switch (field.type) {
+    case "password":
+      control = <PasswordField id={id} value={(value as string) ?? ""} confirm={(form[`${field.key}Confirm`] as string) ?? ""} disabled={disabled}
+        onChange={(pw, confirm) => { setValue(field.key, pw); setValue(`${field.key}Confirm`, confirm); }} />;
+      break;
     case "textarea":
       control = <textarea id={id} className={`${inputClass} min-h-[90px]`} value={(value as string) ?? ""} maxLength={field.maxLength} required={field.required} disabled={disabled} onChange={(e) => setValue(field.key, e.target.value)} />;
       break;
@@ -166,12 +188,28 @@ const FieldInput = ({ field, form, setValue, editing, error }: { field: FieldDef
     <div>
       {field.type !== "checkbox" && (
         <label htmlFor={id} className="block text-xs tracking-[0.12em] uppercase text-muted-foreground mb-1.5">
-          {t(field.label)}{field.required && " *"}
+          {t(field.label)}{required && " *"}
         </label>
       )}
       {control}
       {field.geocode && !disabled && (
         <GeoSearch onPick={(r) => { setValue(field.key, r.displayName.slice(0, 200)); setValue(field.geocode!.lat, Number(r.latitude.toFixed(6))); setValue(field.geocode!.lng, Number(r.longitude.toFixed(6))); }} />
+      )}
+      {field.geocode && field.mapPick && !disabled && (
+        <div className="mt-2">
+          <button type="button" onClick={() => setShowMap((m) => !m)} className="text-xs text-primary hover:underline inline-flex items-center gap-1">
+            <MapPin className="w-3.5 h-3.5" /> {showMap ? t("geo.hideMap") : t("geo.pickOnMap")}
+          </button>
+          {showMap && (
+            <div className="mt-2">
+              <Suspense fallback={<p className="text-xs text-muted-foreground">{t("common.loading")}</p>}>
+                <PickOnMap lat={(form[field.geocode.lat] as number | null) ?? null} lng={(form[field.geocode.lng] as number | null) ?? null}
+                  onPick={(lat, lng) => { setValue(field.geocode!.lat, lat); setValue(field.geocode!.lng, lng); }} />
+              </Suspense>
+              <p className="text-[11px] text-muted-foreground mt-1">{t("geo.pickHint")}</p>
+            </div>
+          )}
+        </div>
       )}
       {field.help && <p className="text-[11px] text-muted-foreground mt-1">{t(field.help)}</p>}
       {error && <p className="text-xs text-destructive mt-1">{error}</p>}
@@ -191,6 +229,8 @@ function EntityManager<T extends { id: number | string }>(props: Props<T>) {
   const [form, setForm] = useState<FormValues>({});
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [toDelete, setToDelete] = useState<T | null>(null);
+  const [conflict, setConflict] = useState<{ message: string; body: Record<string, unknown> } | null>(null);
+  const submitted = useRef<FormValues>({});
   const pageSize = props.pageSize ?? 10;
 
   useEffect(() => {
@@ -213,9 +253,15 @@ function EntityManager<T extends { id: number | string }>(props: Props<T>) {
       setOpen(false);
       refresh();
       qc.invalidateQueries({ queryKey: ["options"] });
-      if (!editing) props.onCreated?.(row);
+      // Lists that show assignments (vehicles ↔ drivers, accounts) change together.
+      ["users", "employees", "buses", "trucks", "bus-drivers", "truck-drivers"].forEach((k) => k !== props.queryKey && qc.invalidateQueries({ queryKey: [k] }));
+      if (!editing) props.onCreated?.(row, submitted.current);
     },
-    onError: (e) => {
+    onError: (e, body) => {
+      if (e instanceof ApiError && props.confirmConflict && e.code === props.confirmConflict.code) {
+        setConflict({ message: e.message, body: body as Record<string, unknown> });
+        return;
+      }
       if (e instanceof ApiError && e.fieldErrors) {
         const map: Record<string, string> = {};
         Object.entries(e.fieldErrors).forEach(([k, v]) => (map[k.charAt(0).toLowerCase() + k.slice(1)] = v[0]));
@@ -249,10 +295,16 @@ function EntityManager<T extends { id: number | string }>(props: Props<T>) {
     const errs: Record<string, string> = {};
     visibleFields.forEach((f) => {
       const v = form[f.key];
-      if (f.required && (v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0 && f.type !== "multiselect"))) errs[f.key] = t("common.required");
+      const required = f.requiredWhen ? f.requiredWhen(form, !!editing) : f.required;
+      if (required && (v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0 && f.type !== "multiselect"))) errs[f.key] = t("common.required");
+      else if (f.type === "password" && v) {
+        if (!passwordOk(String(v))) errs[f.key] = t("auth.passwordRules");
+        else if (v !== form[`${f.key}Confirm`]) errs[f.key] = t("auth.passwordMismatch");
+      }
     });
     setFieldErrors(errs);
     if (Object.keys(errs).length) return;
+    submitted.current = form;
     save.mutate(props.fromForm(form));
   };
 
@@ -338,11 +390,25 @@ function EntityManager<T extends { id: number | string }>(props: Props<T>) {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("common.delete")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("common.confirmDelete")}</AlertDialogDescription>
+            <AlertDialogDescription>{toDelete && props.deleteDescription ? props.deleteDescription(toDelete) : t("common.confirmDelete")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction onClick={() => toDelete && remove.mutate(toDelete)} className="bg-destructive text-destructive-foreground">{t("common.delete")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={!!conflict} onOpenChange={(o) => !o && setConflict(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{props.confirmConflict && t(props.confirmConflict.title)}</AlertDialogTitle>
+            <AlertDialogDescription>{conflict?.message}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { if (conflict && props.confirmConflict) save.mutate({ ...conflict.body, [props.confirmConflict.flag]: true }); setConflict(null); }}>
+              {props.confirmConflict && t(props.confirmConflict.confirm)}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

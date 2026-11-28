@@ -21,7 +21,7 @@ const TruckDriverDashboard = lazy(() => import("./pages/TruckDriverDashboard"));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage"));
 const FeaturePage = lazy(() => import("./pages/FeaturePage"));
-const AcceptInvitationPage = lazy(() => import("./pages/AuthPages").then((m) => ({ default: m.AcceptInvitationPage })));
+const ChangePasswordPage = lazy(() => import("./pages/ChangePasswordPage"));
 const ResetPasswordPage = lazy(() => import("./pages/AuthPages").then((m) => ({ default: m.ResetPasswordPage })));
 const SetupPage = lazy(() => import("./pages/AuthPages").then((m) => ({ default: m.SetupPage })));
 
@@ -52,6 +52,7 @@ export const ProtectedRoute = ({ children, allowedRoles }: { children: React.Rea
   const location = useLocation();
   if (loading) return <PageLoader />;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (user.mustChangePassword) return <Navigate to="/change-password" replace />;
   if (allowedRoles && !allowedRoles.includes(user.role)) return <Navigate to={roleHome[user.role]} replace />;
   return <>{children}</>;
 };
@@ -61,7 +62,7 @@ const DashboardRedirect = () => {
   const { user, loading } = useAuth();
   if (loading) return <PageLoader />;
   if (!user) return <Navigate to="/login" replace />;
-  return <Navigate to={roleHome[user.role]} replace />;
+  return <Navigate to={user.mustChangePassword ? "/change-password" : roleHome[user.role]} replace />;
 };
 
 export const AppRoutes = () => (
@@ -70,7 +71,7 @@ export const AppRoutes = () => (
       <Route path="/" element={<Index />} />
       <Route path="/intro" element={<RoleIntroduction />} />
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
+      <Route path="/change-password" element={<ChangePasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/setup" element={<SetupPage />} />
       <Route path="/dashboard" element={<DashboardRedirect />} />
@@ -78,7 +79,6 @@ export const AppRoutes = () => (
       <Route path="/bus-driver" element={<ProtectedRoute allowedRoles={["bus-driver"]}><BusDriverDashboard /></ProtectedRoute>} />
       <Route path="/truck-driver" element={<ProtectedRoute allowedRoles={["truck-driver"]}><TruckDriverDashboard /></ProtectedRoute>} />
       <Route path="/admin" element={<ProtectedRoute allowedRoles={["admin"]}><AdminDashboard /></ProtectedRoute>} />
-      <Route path="/supervisor" element={<ProtectedRoute allowedRoles={["supervisor"]}><AdminDashboard /></ProtectedRoute>} />
       <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
       <Route path="/feature/:id" element={<FeaturePage />} />
       <Route path="*" element={<NotFound />} />

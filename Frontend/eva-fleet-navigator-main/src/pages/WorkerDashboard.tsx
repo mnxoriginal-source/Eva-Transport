@@ -55,7 +55,12 @@ const WorkerDashboard = () => {
                           <Badge variant={statusVariant(next.pickupStatus)}>{t("dash.yourStatus")}: {next.pickupStatus}</Badge>
                         </div>
                         <p className="text-muted-foreground">{formatDateTime(next.trip.startTime, language)} · {next.trip.start?.name ?? "—"} → {next.trip.destination?.name ?? "—"}</p>
-                        <p>{t("field.driver")}: {next.trip.busDriverName ?? "—"}</p>
+                        <p data-testid="next-trip-bus">{t("field.bus")}: <span className="font-medium">{next.trip.busPlateNumber}</span></p>
+                        <p data-testid="next-trip-driver">{t("field.driver")}: {next.trip.busDriverName ?? "—"}
+                          {next.trip.busDriverPhone && <> · <a href={`tel:${next.trip.busDriverPhone}`} className="text-primary hover:underline">{next.trip.busDriverPhone}</a></>}
+                        </p>
+                        <p data-testid="next-trip-departure">{t("worker.departure")}: <span className="font-medium">{formatDateTime(next.trip.startTime, language)}</span></p>
+                        <p data-testid="next-trip-pickup">{t("worker.stop")}: <span className="font-medium">{d?.employee?.pickupLocation ?? "—"}</span></p>
                         <p className="text-xs text-muted-foreground">
                           {next.busLocation?.hasLocation ? `${t("map.lastUpdate")}: ${timeAgo(next.busLocation.lastLocationAt, language)}` : t("map.noGpsVehicle")}
                         </p>

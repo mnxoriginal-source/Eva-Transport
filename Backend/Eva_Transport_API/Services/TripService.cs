@@ -63,7 +63,9 @@ namespace Eva_Transport_API.Services
                 ? t.tripEmployees!.OrderBy(a => a.PickupOrder).Select(a => new TripEmployeeDto(a.EmployeeId, a.employee!.Name, a.employee.Phone,
                     a.employee.PickupLocation, a.employee.PickupLatitude, a.employee.PickupLongitude, a.PickupStatus, a.PickupOrder, a.PickedUpAt,
                     db.Users.Where(u => u.EmployeeId == a.EmployeeId).Select(u => u.Id).FirstOrDefault())).ToList()
-                : null);
+                : null,
+            // Shown to the passengers of the trip so they can call their driver.
+            t.busDriver != null ? t.busDriver.Phone : null);
 
         public IQueryable<BusTrip> Visible()
         {

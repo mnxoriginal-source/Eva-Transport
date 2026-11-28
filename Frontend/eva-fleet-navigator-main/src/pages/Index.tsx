@@ -3,7 +3,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useNavigate } from "react-router-dom";
 import { motion, useInView } from "framer-motion";
 import { useRef, useState } from "react";
-import { Bus, Truck, User, Shield, ArrowRight, MapPin, Bell, BarChart3, Route, Zap, ChevronDown } from "lucide-react";
+import { Bus, Truck, User, ArrowRight, MapPin, Bell, BarChart3, Route, Zap, ChevronDown } from "lucide-react";
 import evaLogo from "@/assets/eva-logo.png";
 import ParticleField from "@/components/ParticleField";
 import FloatingShapes from "@/components/FloatingShapes";
@@ -58,7 +58,7 @@ const featureRouteMap: Record<string, string> = {
 };
 
 const Landing = () => {
-  const { setPendingRole, user } = useAuth();
+  const { setPendingRole } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
 
@@ -68,11 +68,10 @@ const Landing = () => {
     navigate("/intro");
   };
 
-  const roles: { role: UserRole; labelKey: "role.worker" | "role.bus" | "role.truck" | "role.admin"; descKey: "role.worker.desc" | "role.bus.desc" | "role.truck.desc" | "role.admin.desc"; icon: React.ElementType; gradient: string }[] = [
+  const roles: { role: UserRole; labelKey: "role.worker" | "role.bus" | "role.truck"; descKey: "role.worker.desc" | "role.bus.desc" | "role.truck.desc"; icon: React.ElementType; gradient: string }[] = [
     { role: "worker", labelKey: "role.worker", descKey: "role.worker.desc", icon: User, gradient: "from-primary/20 to-primary/5" },
     { role: "bus-driver", labelKey: "role.bus", descKey: "role.bus.desc", icon: Bus, gradient: "from-primary/20 to-primary/5" },
     { role: "truck-driver", labelKey: "role.truck", descKey: "role.truck.desc", icon: Truck, gradient: "from-primary/20 to-primary/5" },
-    { role: "admin", labelKey: "role.admin", descKey: "role.admin.desc", icon: Shield, gradient: "from-primary/20 to-primary/5" },
   ];
 
   const features = [
@@ -118,16 +117,6 @@ const Landing = () => {
             <div className="pulse-dot" />
             <span className="text-xs text-muted-foreground">{t("system.online")}</span>
           </div>
-          {user && (
-            <button
-              type="button"
-              onClick={() => navigate("/dashboard")}
-              className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-full border border-primary/30 bg-primary/10 text-xs sm:text-sm font-semibold text-primary hover:bg-primary/20 hover:border-primary/50 transition-all duration-300"
-            >
-              {t("nav.dashboard")}
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          )}
           <LanguageSwitcher />
           <ThemeToggle />
         </motion.div>
@@ -290,7 +279,7 @@ const Landing = () => {
           <div className="w-16 h-0.5 bg-gradient-to-r from-transparent via-primary to-transparent mx-auto mt-6" />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {roles.map((r, i) => (
             <motion.div
               key={r.role}

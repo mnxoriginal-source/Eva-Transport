@@ -49,6 +49,43 @@ Eva-Transport/
 > `C:\Program Files\Microsoft SQL Server\MSSQL16.MSSQLSERVER\MSSQL\Backup\Eva_Transport_API_pre_IdentityAndOperations.bak`
 > and then migrated; all existing rows (2 companies, 1 bus, 1 employee) were preserved.
 
+### Two databases: real data and test data
+
+| Database | Used for | Contents |
+|---|---|---|
+| `Eva_Transport_API` | the real system (default connection string in `appsettings.json`) | real companies, fleet, people – **never put test data here** |
+| `Eva_Transport_API_Dev` | trying the app / demos | 4 test accounts, 1 company, 1 bus, 1 truck, 1 bus trip, 1 delivery, 1 employee without a login |
+
+**Switch** by choosing the launch profile (the frontend needs no change – both use port 5017):
+```powershell
+cd Backend/Eva_Transport_API
+dotnet run --launch-profile http             # real database  Eva_Transport_API
+dotnet run --launch-profile http-dev-data    # test database  Eva_Transport_API_Dev (migrated automatically at start-up)
+```
+Stop one before starting the other. Outside `dotnet run`, set the environment variable
+`ConnectionStrings__DefaultConnection` to `Data Source=localhost;Database=Eva_Transport_API_Dev;Integrated Security=True;Encrypt=True;Trust Server Certificate=True`.
+
+**(Re)create the test data** – it is added through the API, like an administrator would:
+```powershell
+# 1. start the API on the dev database with a one-off setup token (only needed while the dev DB has no admin)
+$env:Bootstrap__SetupToken = "<any long random value>"; dotnet run --launch-profile http-dev-data
+# 2. in another terminal, from the repository root
+$env:EVA_API = "http://localhost:5017"; $env:EVA_SETUP_TOKEN = "<same value>"; node Backend/scripts/seed-dev-data.mjs
+```
+The script is safe to re-run and **refuses to touch a database that already has another administrator** (i.e. the real one).
+To start completely fresh: `DROP DATABASE [Eva_Transport_API_Dev]` in SSMS, then repeat the two steps.
+
+Test accounts (dev database only; the three non-admins must choose their own password at first sign-in):
+
+| Role | Email | Password |
+|---|---|---|
+| Admin | `admin@eva-dev.test` | `Admin#Dev2026` |
+| Employee | `employee@eva-dev.test` | `Start#Dev2026` (first sign-in) |
+| Bus driver | `busdriver@eva-dev.test` | `Start#Dev2026` (first sign-in) |
+| Truck driver | `truckdriver@eva-dev.test` | `Start#Dev2026` (first sign-in) |
+
+If someone already changed a password, sign in as the admin and use **Reset password** on that person.
+
 ## 3. Backend configuration
 
 All settings are in `appsettings.json` (non-secret defaults) and can be overridden by environment variables (`Section__Key`), user-secrets (development) or `appsettings.Production.json`. See `Backend/.env.example` and `Backend/appsettings.Production.example.json`.
@@ -98,7 +135,7 @@ OpenStreetMap Nominatim via the API proxy (`/api/geocoding/*`), cached 12 h and 
 `App:TimeZone` (default `Africa/Cairo`, includes Egypt DST) defines the local business day used for "today", daily statistics and trip dates. Timestamps remain stored in UTC.
 
 ### Rate limiting
-Login / password / invitation / setup endpoints: `RateLimiting:AuthPermitPerMinute` per client IP (default 30 – staff often share one office/NAT IP; per-account brute force is stopped by Identity lockout after 5 failures). `X-Forwarded-For` is only honoured from loopback or the proxies listed in `App:TrustedProxies`. GPS: 120/min per user. Geocoding: 30/min per user. Exceeding returns HTTP 429.
+Login / password / setup endpoints: `RateLimiting:AuthPermitPerMinute` per client IP (default 30 – staff often share one office/NAT IP; per-account brute force is stopped by Identity lockout after 5 failures). `X-Forwarded-For` is only honoured from loopback or the proxies listed in `App:TrustedProxies`. GPS: 120/min per user. Geocoding: 30/min per user. Exceeding returns HTTP 429.
 
 ## 4. Run locally
 
@@ -128,9 +165,19 @@ There is **no public sign-up**. Create the first admin once:
 
 API alternative: `POST /api/setup/admin` `{ setupToken, fullName, email, password }`.
 
-## 6. Creating users (invitation workflow)
+## 6. Creating accounts
 
-Admin → **Users** → *Create account & send invitation*: name, email, role, company and the linked Employee / Bus driver / Truck driver record (required for those roles). The user receives an email with a single-use link (`/accept-invitation?token=…`, valid `App:InvitationExpiryHours`, default 72 h), sets their own password and can then sign in. Admin can resend (old link is revoked), deactivate/activate, edit role/company/link, or delete accounts without history.
+Only the administrator creates accounts – there are no invitation emails.
+
+- **Users → Create account**: pick the role first (Admin / Bus driver / Truck driver / Employee); the role's fields appear (company, pickup location with address search or map pin, licence, assigned bus/truck …). Enter the email and a password (or press *Generate*).
+- **Employees → Add employee** and **Drivers → Add driver** do the same for that role. The login and the employee/driver record are created together in one transaction – if anything fails, nothing is saved.
+- A dialog shows the email and password **once**, with a copy button. Give them to the person.
+- Non-admins must **choose their own password at first sign-in** (and again after an administrator reset). Until then the API refuses everything except signing in, reading their own account, changing the password and signing out.
+- One driver per vehicle and one vehicle per driver. Choosing a vehicle that someone else drives asks "This vehicle is assigned to X. Move it to this driver?".
+- Edit the person to change their details, email, vehicle or active state (deactivating also blocks the login). Use **Reset password** (key icon) if they forget it – there is no self-service reset because email is not configured.
+- Employees/drivers created before logins became mandatory show **No login** and a **Create login** button.
+- Delete removes the login and the record; people with trips, reports or messages cannot be deleted – deactivate them instead.
+- Only the administrator can edit profiles. The other roles see their profile as read-only.
 
 ## 7. GPS tracking
 

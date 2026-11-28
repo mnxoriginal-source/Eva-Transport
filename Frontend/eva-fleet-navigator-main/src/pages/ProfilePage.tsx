@@ -3,21 +3,29 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage, TranslationKey } from "@/contexts/LanguageContext";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowLeft, KeyRound, Loader2, Save } from "lucide-react";
+import { ArrowLeft, Info, KeyRound, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import evaLogo from "@/assets/eva-logo.png";
 import { api, errorMessage } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
-import type { AuthResponse, EmployeeDto, MeDto } from "@/lib/types";
+import { passwordOk } from "@/lib/password";
+import type { AuthResponse, DriverDto, EmployeeDto, MeDto } from "@/lib/types";
 
 const roleLabelKeys: Record<string, TranslationKey> = {
   worker: "role.worker",
   "bus-driver": "role.bus",
   "truck-driver": "role.truck",
   admin: "role.administrator",
-  supervisor: "role.supervisor",
 };
+
+/** One read-only line of the profile (non-admins cannot edit their details). */
+const Row = ({ label, value }: { label: string; value: string | null | undefined }) => (
+  <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4 py-3 border-b border-border/40 last:border-0">
+    <dt className="sm:w-44 shrink-0 text-xs tracking-[0.15em] uppercase text-muted-foreground">{label}</dt>
+    <dd className="text-sm font-medium break-words">{value || "—"}</dd>
+  </div>
+);
 
 const input = "w-full bg-secondary/50 border border-border rounded-xl px-4 py-3 text-sm text-foreground focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 transition-all disabled:opacity-60";
 
@@ -32,6 +40,13 @@ const ProfilePage = () => {
     queryFn: () => api.get<EmployeeDto>(`/api/employees/${user!.employeeId}`),
     enabled: !!user?.employeeId && user.role === "worker",
   });
+  const driverPath = user?.role === "bus-driver" ? `/api/bus-drivers/${user.busDriverId}` : user?.role === "truck-driver" ? `/api/truck-drivers/${user.truckDriverId}` : null;
+  const driver = useQuery({
+    queryKey: ["driver-self", driverPath],
+    queryFn: () => api.get<DriverDto>(driverPath!),
+    enabled: !!driverPath && !!(user?.busDriverId ?? user?.truckDriverId),
+  });
+  const isAdmin = user?.role === "admin";
   const [form, setForm] = useState({ fullName: "", phoneNumber: "" });
   useEffect(() => {
     if (me.data) setForm({ fullName: me.data.fullName, phoneNumber: me.data.phoneNumber ?? "" });
@@ -54,7 +69,7 @@ const ProfilePage = () => {
     e.preventDefault();
     setPwError("");
     if (pw.next !== pw.confirm) return setPwError(t("auth.passwordMismatch"));
-    if (pw.next.length < 8) return setPwError(t("auth.passwordRules"));
+    if (!passwordOk(pw.next)) return setPwError(t("auth.passwordRules"));
     changePassword.mutate();
   };
 
@@ -88,7 +103,31 @@ const ProfilePage = () => {
           {me.isLoading && <p className="text-sm text-muted-foreground text-center"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />{t("common.loading")}</p>}
           {me.isError && <p className="text-sm text-destructive text-center">{errorMessage(me.error)}</p>}
 
-          {me.data && (
+          {me.data && !isAdmin && (
+            <div data-testid="profile-readonly">
+              <dl>
+                <Row label={t("profile.fullname")} value={me.data.fullName} />
+                <Row label={t("profile.email")} value={me.data.email} />
+                <Row label={t("profile.phone")} value={me.data.phoneNumber ?? employee.data?.phone ?? driver.data?.phone} />
+                <Row label={t("profile.role")} value={t(roleLabelKeys[user.role])} />
+                <Row label={t("profile.company")} value={me.data.companyName} />
+                {user.role === "worker" && <>
+                  <Row label={t("field.pickupLocation")} value={employee.data?.pickupLocation} />
+                  <Row label={t("field.department")} value={employee.data?.department} />
+                </>}
+                {driverPath && <>
+                  <Row label={t("profile.license")} value={driver.data ? `${driver.data.licenseNumber} · ${driver.data.type}` : null} />
+                  <Row label={t("profile.vehicle")} value={driver.data?.vehicles.map((v) => v.plateNumber).join(", ")} />
+                </>}
+                <Row label={t("field.lastLogin")} value={formatDateTime(me.data.lastLoginAt, language)} />
+              </dl>
+              <p className="mt-6 flex items-start gap-2 text-sm text-muted-foreground p-3 rounded-xl bg-secondary/50">
+                <Info className="w-4 h-4 mt-0.5 shrink-0 text-primary" /> {t("profile.readOnly")}
+              </p>
+            </div>
+          )}
+
+          {me.data && isAdmin && (
             <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); if (form.fullName.trim().length >= 2) save.mutate(); }}>
               <div>
                 <label className="block text-xs tracking-[0.15em] uppercase text-muted-foreground mb-2">{t("profile.fullname")}</label>
@@ -131,7 +170,7 @@ const ProfilePage = () => {
           )}
         </motion.div>
 
-        <motion.form initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} onSubmit={submitPassword} className="glass-card-premium p-6 sm:p-8 space-y-4">
+        {isAdmin && <motion.form initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} onSubmit={submitPassword} className="glass-card-premium p-6 sm:p-8 space-y-4">
           <h3 className="font-display font-semibold flex items-center gap-2"><KeyRound className="w-4 h-4 text-primary" />{t("auth.changePassword")}</h3>
           <input className={input} type="password" autoComplete="current-password" placeholder={t("auth.currentPassword")} value={pw.current} onChange={(e) => setPw((p) => ({ ...p, current: e.target.value }))} required />
           <input className={input} type="password" autoComplete="new-password" placeholder={t("auth.newPassword")} value={pw.next} onChange={(e) => setPw((p) => ({ ...p, next: e.target.value }))} required />
@@ -141,7 +180,7 @@ const ProfilePage = () => {
           <button type="submit" disabled={changePassword.isPending} className="w-full py-3 rounded-xl border border-primary/30 text-primary text-sm font-medium hover:bg-primary/5 disabled:opacity-60 inline-flex items-center justify-center gap-2">
             {changePassword.isPending && <Loader2 className="w-4 h-4 animate-spin" />}{t("auth.changePassword")}
           </button>
-        </motion.form>
+        </motion.form>}
       </div>
     </div>
   );
