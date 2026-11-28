@@ -23,6 +23,8 @@ export interface SimSnapshot {
   dwellingAt: number | null;
   nextStop: number;
   lap: number;
+  /** waiting at the start of the lap (startDwell) */
+  atStart: boolean;
   /** seconds since the last GPS fix */
   fixAge: number;
   t: number;
@@ -44,10 +46,10 @@ export const prefersReducedMotion = () =>
   typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function useSimulatedVehicle(p: Params) {
-  const { path, stops, cruiseKmh, startDistance, endDistance, loop, dwell, seed } = p;
+  const { path, stops, cruiseKmh, startDistance, endDistance, loop, dwell, startDwell, seed } = p;
   // A new simulation only when the route or its settings change (pass a memoised `stops` array).
-  const sim = useMemo(() => new VehicleSim({ path, stops, cruiseKmh, startDistance, endDistance, loop, dwell, seed }),
-    [path, stops, cruiseKmh, startDistance, endDistance, loop, dwell, seed]);
+  const sim = useMemo(() => new VehicleSim({ path, stops, cruiseKmh, startDistance, endDistance, loop, dwell, startDwell, seed }),
+    [path, stops, cruiseKmh, startDistance, endDistance, loop, dwell, startDwell, seed]);
   const rnd = useRef(Math.random);
 
   const first = sim.position();
@@ -108,7 +110,9 @@ export function useSimulatedVehicle(p: Params) {
           onEvent.current?.(e, sim);
         }
         // a new GPS fix every second: true position + 3–8 m of noise, accuracy circle 5–12 m
-        if (now - fixes.current.last.at >= FIX_MS) {
+        // at high playback speeds fixes come more often (up to 4 per second) so the trail still follows the road
+        const fixEvery = FIX_MS / Math.min(4, Math.max(1, multiplier.current));
+        if (now - fixes.current.last.at >= fixEvery) {
           const truth = sim.position().pos;
           const fix: GpsFix = { pos: offset(truth, 3 + rnd.current() * 5, rnd.current() * 360), accuracy: 5 + rnd.current() * 7, at: now };
           fixes.current = { prev: { ...fixes.current.last, pos: frame.current.display }, last: fix };
@@ -117,7 +121,7 @@ export function useSimulatedVehicle(p: Params) {
         }
         // the marker glides from where it is shown now to the latest fix over one fix interval (no jumps)
         const { prev, last: lf } = fixes.current;
-        const k = Math.min(1, (now - lf.at) / FIX_MS);
+        const k = Math.min(1, (now - lf.at) / (FIX_MS / Math.min(4, Math.max(1, multiplier.current))));
         frame.current.display = [prev.pos[0] + (lf.pos[0] - prev.pos[0]) * k, prev.pos[1] + (lf.pos[1] - prev.pos[1]) * k];
         const target = sim.position().heading;
         if (sim.speedKmh > 0.5) frame.current.heading = (frame.current.heading + angleDelta(frame.current.heading, target) * Math.min(1, wall * 4) + 360) % 360;
@@ -133,5 +137,5 @@ export function useSimulatedVehicle(p: Params) {
 }
 
 function snap(sim: VehicleSim, fixAge: number): SimSnapshot {
-  return { distance: sim.distance, speedKmh: sim.speedKmh, dwellingAt: sim.dwellingAt, nextStop: sim.nextStop, lap: sim.lap, fixAge: Math.max(0, fixAge), t: sim.t };
+  return { distance: sim.distance, speedKmh: sim.speedKmh, dwellingAt: sim.dwellingAt, nextStop: sim.nextStop, lap: sim.lap, atStart: sim.atStart, fixAge: Math.max(0, fixAge), t: sim.t };
 }

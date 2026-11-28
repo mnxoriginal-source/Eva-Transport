@@ -9,6 +9,10 @@ export interface SimStop {
   /** distance along the path, metres */
   distance: number;
   kind: "start" | "stop" | "checkpoint" | "end";
+  /** seconds to wait here instead of the default 3–5 s (e.g. a worker who is late) */
+  dwell?: number;
+  /** drive through without stopping (truck checkpoints): "arrive" and "depart" are reported as it passes */
+  pass?: boolean;
 }
 
 export interface SimOptions {
@@ -22,6 +26,8 @@ export interface SimOptions {
   loop?: boolean;
   /** Dwell range at each stop, seconds (default 3–5). */
   dwell?: [number, number];
+  /** Seconds to wait at the start of every lap before driving (e.g. loading a truck). */
+  startDwell?: number;
   seed?: number;
 }
 
@@ -60,13 +66,19 @@ export class VehicleSim {
 
   constructor(o: SimOptions) {
     const endDistance = Math.min(o.endDistance ?? o.path.total, o.path.total);
-    this.opts = { startDistance: 0, endDistance, loop: true, dwell: [3, 5], ...o, stops: o.stops } as Required<Omit<SimOptions, "seed">>;
+    this.opts = { startDistance: 0, endDistance, loop: true, dwell: [3, 5], startDwell: 0, ...o, stops: o.stops } as Required<Omit<SimOptions, "seed">>;
     this.opts.endDistance = endDistance;
     this.rnd = seededRandom(o.seed ?? 7);
     this.distance = this.opts.startDistance;
     this.smoothedKmh = o.cruiseKmh * 0.75; // a typical average with stops and traffic
     this.nextStop = this.firstStopAfter(this.distance);
     this.nextDipAt = 15 + this.rnd() * 20;
+    this.dwellLeft = this.opts.startDwell;
+  }
+
+  /** Waiting at the start of a lap (startDwell), e.g. loading. */
+  get atStart() {
+    return this.dwellLeft > 0 && this.dwellingAt === null && Math.abs(this.distance - this.opts.startDistance) < 0.5;
   }
 
   private firstStopAfter(d: number) {
@@ -74,9 +86,16 @@ export class VehicleSim {
     return i === -1 ? this.opts.stops.length : i;
   }
 
-  /** Distance where the current lap stops: the next stop, or the lap end. */
+  /** Index of the next stop where the vehicle actually stops (skips drive-through stops). */
+  private nextHaltIndex() {
+    let i = this.nextStop;
+    while (i < this.opts.stops.length && this.opts.stops[i].pass) i++;
+    return i;
+  }
+
+  /** Distance where the current lap stops: the next real stop, or the lap end. */
   private nextHalt() {
-    const s = this.opts.stops[this.nextStop];
+    const s = this.opts.stops[this.nextHaltIndex()];
     return s && s.distance <= this.opts.endDistance ? s.distance : this.opts.endDistance;
   }
 
@@ -114,13 +133,14 @@ export class VehicleSim {
 
     const halt = this.nextHalt();
     const move = (this.speedKmh / 3.6) * dt;
-    if (this.distance + move >= halt - 0.01) {
-      this.distance = halt;
-      this.speedKmh = 0;
-      this.arrive();
-    } else {
-      this.distance += move;
+    const reached = this.distance + move >= halt - 0.01;
+    this.distance = reached ? halt : this.distance + move;
+    // drive-through stops passed on the way
+    while (this.nextStop < this.opts.stops.length && this.opts.stops[this.nextStop].pass && this.opts.stops[this.nextStop].distance <= this.distance + 0.01) {
+      this.events.push({ type: "arrive", stop: this.nextStop, t: this.t }, { type: "depart", stop: this.nextStop, t: this.t });
+      this.nextStop++;
     }
+    if (reached) { this.speedKmh = 0; this.arrive(); }
   }
 
   private arrive() {
@@ -128,7 +148,8 @@ export class VehicleSim {
     if (isStop) this.events.push({ type: "arrive", stop: this.nextStop, t: this.t });
     const [lo, hi] = this.opts.dwell;
     this.dwellingAt = isStop ? this.nextStop : null;
-    this.dwellLeft = lo + this.rnd() * (hi - lo);
+    const own = isStop ? this.opts.stops[this.nextStop].dwell : undefined;
+    this.dwellLeft = own ?? lo + this.rnd() * (hi - lo);
   }
 
   private leaveStop() {
@@ -140,6 +161,7 @@ export class VehicleSim {
       if (!this.opts.loop) { this.finished = true; return; }
       this.lap++;
       this.distance = this.opts.startDistance;
+      this.dwellLeft = this.opts.startDwell;
       this.events.push({ type: "lap", t: this.t });
     }
     this.nextStop = this.firstStopAfter(this.distance);

@@ -3,9 +3,9 @@ import { useLanguage, TranslationKey } from "@/contexts/LanguageContext";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { useEffect, useRef } from "react";
 import { motion, useScroll, useTransform, useInView } from "framer-motion";
-import { Bell, Bus, Truck, Users, CheckCircle, ArrowRight } from "lucide-react";
+import { Bus, Truck, Users, CheckCircle, ArrowRight } from "lucide-react";
 import { featurePath, featuresOf, isPublicRole } from "@/features/registry";
-import { LazyArrivalDemo } from "@/demo/LazyDemos";
+import { RolePreview } from "@/demo/LazyDemos";
 import evaLogo from "@/assets/eva-logo.png";
 import ParticleField from "@/components/ParticleField";
 import FloatingShapes from "@/components/FloatingShapes";
@@ -67,102 +67,6 @@ const Section = ({ children, className = "", delay = 0 }: { children: React.Reac
     >
       {children}
     </motion.section>
-  );
-};
-
-/* ── animated map visualization ── */
-const MapVisualization = ({ role }: { role: UserRole }) => {
-  const { t } = useLanguage();
-  const isWorker = role === "worker" || role === "bus-driver";
-  const vehicleIcon = role === "truck-driver" ? "🚛" : "🚌";
-
-  return (
-    <div className="relative w-full h-[250px] sm:h-[300px] md:h-[400px] rounded-2xl overflow-hidden border border-border/30" style={{ background: "hsla(var(--glass-bg))" }}>
-      <svg className="absolute inset-0 w-full h-full opacity-10">
-        {[...Array(10)].map((_, i) => (
-          <line key={`h${i}`} x1="0" y1={`${i * 10}%`} x2="100%" y2={`${i * 10}%`} stroke="hsl(var(--primary))" strokeWidth="0.5" />
-        ))}
-        {[...Array(10)].map((_, i) => (
-          <line key={`v${i}`} x1={`${i * 10}%`} y1="0" x2={`${i * 10}%`} y2="100%" stroke="hsl(var(--primary))" strokeWidth="0.5" />
-        ))}
-      </svg>
-
-      <svg className="absolute inset-0 w-full h-full">
-        <motion.path
-          d="M 10% 80% Q 30% 50%, 50% 45% T 90% 20%"
-          fill="none"
-          stroke="hsl(var(--primary))"
-          strokeWidth="3"
-          strokeDasharray="8 4"
-          initial={{ pathLength: 0, opacity: 0 }}
-          animate={{ pathLength: 1, opacity: 0.6 }}
-          transition={{ duration: 2, delay: 0.5 }}
-        />
-      </svg>
-
-      <motion.div
-        className="absolute text-2xl sm:text-3xl"
-        animate={{ x: ["5%", "80%"], y: ["75%", "15%"] }}
-        transition={{ duration: 6, repeat: Infinity, repeatType: "reverse", ease: "easeInOut" }}
-      >
-        {vehicleIcon}
-      </motion.div>
-
-      {isWorker && (
-        <>
-          {[
-            { left: "25%", top: "55%", delay: 0.8 },
-            { left: "45%", top: "42%", delay: 1.2 },
-            { left: "65%", top: "30%", delay: 1.6 },
-          ].map((m, i) => (
-            <motion.div
-              key={i}
-              className="absolute flex flex-col items-center"
-              style={{ left: m.left, top: m.top }}
-              initial={{ scale: 0, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ delay: m.delay, duration: 0.5, type: "spring" }}
-            >
-              <div className="w-3 h-3 rounded-full bg-primary shadow-[0_0_12px_hsl(var(--primary))]" />
-              <span className="text-[10px] text-primary/70 mt-1">{t("map.stop")} {i + 1}</span>
-            </motion.div>
-          ))}
-        </>
-      )}
-
-      {role === "truck-driver" && (
-        <>
-          {[
-            { left: "20%", top: "65%", labelKey: "map.pickup" as TranslationKey },
-            { left: "50%", top: "42%", labelKey: "map.checkpoint" as TranslationKey },
-            { left: "78%", top: "22%", labelKey: "map.delivery" as TranslationKey },
-          ].map((m, i) => (
-            <motion.div
-              key={i}
-              className="absolute flex flex-col items-center"
-              style={{ left: m.left, top: m.top }}
-              initial={{ scale: 0, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ delay: 1 + i * 0.4, duration: 0.5, type: "spring" }}
-            >
-              <div className="w-4 h-4 rounded-sm bg-primary/80 border border-primary shadow-[0_0_12px_hsl(var(--primary))]" />
-              <span className="text-[10px] text-primary/70 mt-1">{t(m.labelKey)}</span>
-            </motion.div>
-          ))}
-        </>
-      )}
-
-
-      <motion.div
-        className="absolute right-4 top-4 glass-card px-3 py-2 flex items-center gap-2"
-        initial={{ opacity: 0, x: 30 }}
-        animate={{ opacity: [0, 1, 1, 0], x: [30, 0, 0, 30] }}
-        transition={{ duration: 4, delay: 2, repeat: Infinity, repeatDelay: 3 }}
-      >
-        <Bell className="w-3 h-3 text-primary" />
-        <span className="text-xs text-foreground/80">{t("intro.notification")}</span>
-      </motion.div>
-    </div>
   );
 };
 
@@ -327,8 +231,7 @@ const RoleIntroPage = ({ pendingRole }: { pendingRole: UserRole }) => {
             <p className="text-muted-foreground max-w-lg mx-auto">{t(content.demoDescKey)}</p>
           </div>
 
-          {/* Part 2: real-map demo for the worker; the driver previews follow */}
-          {pendingRole === "worker" ? <LazyArrivalDemo /> : <MapVisualization role={pendingRole} />}
+          <RolePreview role={pendingRole} />
         </div>
       </Section>
 

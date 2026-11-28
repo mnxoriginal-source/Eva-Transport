@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { angleDelta, bearing, etaSeconds, formatMmSs, haversine, offset, positionAt, preparePath, steadyEta, type LatLng } from "@/demo/geo";
-import { VehicleSim } from "@/demo/sim";
+import { VehicleSim, type SimEvent } from "@/demo/sim";
 import { DEMO_ROUTES, loadRoute } from "@/demo/routes";
 
 describe("geo", () => {
@@ -171,5 +171,67 @@ describe("worker preview scenario (same settings as ArrivalDemo)", () => {
     expect(Math.abs(shownAt500 - (arrivedAt - t500))).toBeLessThan(30); // "N min away" at 500 m is about right
     expect(Math.abs(first - arrivedAt)).toBeLessThan(arrivedAt * 0.35); // first estimate within 35 %
     console.log(`worker scenario: arrival after ${arrivedAt.toFixed(0)} s, first countdown ${first.toFixed(0)} s, at 500 m showed ${shownAt500.toFixed(0)} s (real ${(arrivedAt - t500).toFixed(0)} s), on arrival ${shownAtArrival.toFixed(0)} s`);
+  });
+});
+
+describe("VehicleSim stop options", () => {
+  const path = preparePath([[30, 31], [30.009, 31]]);
+  it("waits the stop's own dwell time, and drives through 'pass' stops without stopping", () => {
+    const sim = new VehicleSim({ path, cruiseKmh: 40, loop: false, seed: 4, stops: [
+      { distance: 300, kind: "checkpoint", pass: true },
+      { distance: 700, kind: "stop", dwell: 12 },
+    ] });
+    const ev: { type: string; stop?: number; t: number; speed: number }[] = [];
+    for (let i = 0; i < 4000 && !ev.some((e) => e.type === "depart" && e.stop === 1); i++) {
+      sim.step(0.1);
+      for (const e of sim.drainEvents()) ev.push({ ...e, speed: sim.speedKmh });
+    }
+    const passArrive = ev.find((e) => e.type === "arrive" && e.stop === 0)!;
+    expect(passArrive.speed).toBeGreaterThan(30); // did not slow down for the checkpoint
+    expect(ev.find((e) => e.type === "depart" && e.stop === 0)!.t).toBe(passArrive.t);
+    const a = ev.find((e) => e.type === "arrive" && e.stop === 1)!;
+    const d = ev.find((e) => e.type === "depart" && e.stop === 1)!;
+    expect(d.t - a.t).toBeGreaterThanOrEqual(12);
+    expect(d.t - a.t).toBeLessThan(12.2);
+  });
+});
+
+describe("driver preview scenarios (same settings as the demos)", () => {
+  const collect = (sim: VehicleSim, until: (types: string[]) => boolean) => {
+    const ev: (SimEvent & { speed: number; distance: number })[] = [];
+    for (let i = 0; i < 4 * 7200 && !until(ev.map((e) => e.type)); i++) {
+      sim.step(0.25);
+      for (const e of sim.drainEvents()) ev.push({ ...e, speed: sim.speedKmh, distance: sim.distance });
+    }
+    return ev;
+  };
+
+  it("bus pickup run: stops at every pickup in order, waits longer for the late worker, then starts over", () => {
+    const route = loadRoute("bus-nasr-heliopolis");
+    const stops = route.stops.map((s, i) => ({ distance: s.distance, kind: s.kind, ...(i === 3 ? { dwell: 14 } : i === 2 ? { dwell: 7 } : {}) }));
+    const sim = new VehicleSim({ path: route.path, stops, cruiseKmh: 40, loop: true, seed: 21 });
+    const ev = collect(sim, (types) => types.includes("lap"));
+    expect(ev.filter((e) => e.type === "arrive").map((e) => (e as { stop: number }).stop)).toEqual([1, 2, 3, 4, 5]);
+    const wait = (stop: number) => ev.find((e) => e.type === "depart" && e.stop === stop)!.t - ev.find((e) => e.type === "arrive" && e.stop === stop)!.t;
+    expect(wait(3)).toBeGreaterThanOrEqual(14);
+    expect(wait(2)).toBeGreaterThanOrEqual(7);
+    expect(wait(1)).toBeLessThan(5.5);
+    expect(ev[ev.length - 1].type).toBe("lap");
+  });
+
+  it("truck delivery run: loads first, passes checkpoints without stopping, unloads at the warehouse", () => {
+    const route = loadRoute("truck-october-ring-road");
+    const stops = route.stops.map((s, i) => ({ distance: s.distance, kind: s.kind, ...(i > 0 && i < 4 ? { pass: true } : i === 4 ? { dwell: 10 } : {}) }));
+    const sim = new VehicleSim({ path: route.path, stops, cruiseKmh: 65, loop: true, startDwell: 8, seed: 31 });
+    expect(sim.atStart).toBe(true);
+    sim.step(5);
+    expect(sim.distance).toBe(0); // still loading
+    const ev = collect(sim, (types) => types.includes("lap"));
+    const arrivals = ev.filter((e) => e.type === "arrive");
+    expect(arrivals.map((e) => (e as { stop: number }).stop)).toEqual([1, 2, 3, 4]);
+    for (const cp of arrivals.slice(0, 3)) expect(cp.speed).toBeGreaterThan(20); // drove through
+    const end = ev.findIndex((e) => e.type === "arrive" && e.stop === 4);
+    expect(ev[end + 1].t - ev[end].t).toBeGreaterThanOrEqual(10);
+    expect(sim.atStart).toBe(true); // loading again after the lap
   });
 });

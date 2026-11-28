@@ -56,11 +56,12 @@ const VehicleLayer = ({ kind, frame, follow }: { kind: "bus" | "truck"; frame: M
 };
 
 /** Hands the Leaflet map to the parent (for zoom / recenter buttons) and fits the initial view. */
-const MapHandle = ({ onMap, fit }: { onMap: (m: L.Map) => void; fit: LatLng[] }) => {
+const MapHandle = ({ onMap, fit, center, zoom }: { onMap: (m: L.Map) => void; fit: LatLng[]; center?: LatLng; zoom?: number }) => {
   const map = useMap();
   useEffect(() => {
     onMap(map);
-    if (fit.length > 1) map.fitBounds(L.latLngBounds(fit), { padding: [50, 50], maxZoom: 16, animate: false });
+    if (center) map.setView(center, zoom ?? 16, { animate: false });
+    else if (fit.length > 1) map.fitBounds(L.latLngBounds(fit), { padding: [50, 50], maxZoom: 16, animate: false });
   }, [map]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 };
@@ -75,20 +76,27 @@ interface DemoMapProps {
   follow: boolean;
   fit: LatLng[];
   onMap: (m: L.Map) => void;
+  /** extra Leaflet layers drawn on the map (e.g. worker pins) */
+  layers?: ReactNode;
+  /** stops not to draw (e.g. the start of a pickup run is drawn by the caller) */
+  hideStops?: number[];
+  /** initial zoom when following the vehicle */
+  zoom?: number;
   children?: ReactNode;
   className?: string;
 }
 
-export const DemoMap = ({ route, frame, stopStates, personStop, personLabel, follow, fit, onMap, children, className }: DemoMapProps) => {
+export const DemoMap = ({ route, frame, stopStates, personStop, personLabel, follow, fit, onMap, layers, hideStops, zoom, children, className }: DemoMapProps) => {
   const { language } = useLanguage();
   const planned = useMemo(() => route.path.points, [route]);
   return (
     <div className={`relative isolate overflow-hidden rounded-2xl border border-border/30 ${className ?? ""}`}>
       <MapContainer center={fit[0] ?? planned[0]} zoom={14} zoomControl={false} attributionControl className="h-full w-full" scrollWheelZoom={false}>
         <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} className={DARK_FILTER ? "eva-map-tiles" : undefined} />
-        <MapHandle onMap={onMap} fit={fit} />
+        <MapHandle onMap={onMap} fit={follow ? [] : fit} center={follow ? frame.current.display : undefined} zoom={zoom} />
         <Polyline positions={planned} pathOptions={{ color: VEHICLE_COLORS[route.vehicle], weight: 3, opacity: 0.55, dashArray: "6 8" }} />
-        {route.stops.map((s, i) => (i === personStop ? (
+        {layers}
+        {route.stops.map((s, i) => hideStops?.includes(i) ? null : (i === personStop ? (
           <Marker key={i} position={[s.lat, s.lng]} icon={workerIcon} zIndexOffset={500}>
             <Tooltip permanent direction="top" offset={[0, -12]} className="eva-demo-label">{personLabel}</Tooltip>
           </Marker>
@@ -122,11 +130,13 @@ interface ControlsProps {
   onFollow: () => void;
   onRecenter: () => void;
   map: L.Map | null;
+  /** playback speeds offered (default 1× and 4×) */
+  speeds?: number[];
 }
 
 const btn = "h-8 min-w-8 px-2 rounded-lg bg-card/90 border border-border/60 text-foreground hover:bg-secondary flex items-center justify-center text-xs font-semibold backdrop-blur";
 
-export const DemoControls = ({ playing, onPlay, multiplier, onMultiplier, follow, onFollow, onRecenter, map }: ControlsProps) => {
+export const DemoControls = ({ playing, onPlay, multiplier, onMultiplier, follow, onFollow, onRecenter, map, speeds = [1, 4] }: ControlsProps) => {
   const { t } = useLanguage();
   return (
     <div className="absolute bottom-3 start-3 z-[1000] flex flex-wrap items-center gap-1.5" dir="ltr">
@@ -134,7 +144,7 @@ export const DemoControls = ({ playing, onPlay, multiplier, onMultiplier, follow
         {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
       </button>
       <div className="flex rounded-lg overflow-hidden border border-border/60" role="group" aria-label={t("demo.speedUp")}>
-        {[1, 4].map((m) => (
+        {speeds.map((m) => (
           <button key={m} type="button" onClick={() => onMultiplier(m)} aria-pressed={multiplier === m}
             className={`h-8 px-2 text-xs font-semibold backdrop-blur ${multiplier === m ? "bg-primary text-primary-foreground" : "bg-card/90 text-foreground hover:bg-secondary"}`}>
             {m}×
