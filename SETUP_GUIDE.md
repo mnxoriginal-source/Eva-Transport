@@ -183,6 +183,8 @@ Only the administrator creates accounts – there are no invitation emails.
 
 The location source is the **driver's own device**: Bus/Truck driver dashboard → *Location sharing* → *Start sharing*. The browser asks for location permission; fixes are sent at most every 10 s to `POST /api/locations` and broadcast in real time to the company's supervisors/admins and to employees on the active trip. Requirements: HTTPS (or `localhost`), location permission, the driver must be assigned to the vehicle. Dedicated GPS hardware can post to the same endpoint using a driver account token (see API_DOCUMENTATION.md). Vehicles without data are shown as "location unavailable"; nothing is invented.
 
+Sharing only runs while the dashboard page is open: the driver sees "Keep this page open while driving", and the page asks the browser to keep the screen on (Screen Wake Lock) while sharing. Browsers stop it when the tab is closed, another app is opened or the phone is locked, so **production needs a background tracker** (a native Android/iOS app, or a PWA in a native wrapper) posting to the same endpoint.
+
 ## 8. Map tiles
 
 Default: official OpenStreetMap tiles (`https://tile.openstreetmap.org/{z}/{x}/{y}.png`) with required attribution, rendered dark in dark mode. The OSM tile server has a fair-use policy – for production traffic set `VITE_MAP_TILE_URL` / `VITE_MAP_ATTRIBUTION` to a provider such as MapTiler, Stadia Maps or Thunderforest (API key in the URL), and `VITE_MAP_DARK_FILTER=false` if the tiles are already dark. (The previously used CARTO URL now requires an API key.)
@@ -213,3 +215,11 @@ npm run build
 6. SignalR with multiple API instances needs a backplane (Redis or Azure SignalR Service) – not configured; a single instance works out of the box.
 7. Health check: `GET /health` (checks the database).
 8. Back up SQL Server and the uploads directory.
+
+## 11. Sharing the source code
+
+Build output, dependencies and secrets are git-ignored (`bin/`, `obj/`, `.vs/`, `node_modules/`, `dist/`, `.env`, `appsettings.*.local.json`). Only the `.env.example` files are committed. To hand in or send the project, zip what git tracks instead of the folder on disk (which still contains those folders):
+
+```powershell
+git archive --format=zip -o eva-transport.zip HEAD
+```
