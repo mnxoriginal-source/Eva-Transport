@@ -71,11 +71,12 @@ const Landing = () => {
 
   const features = LANDING_FEATURES;
 
+  // Product facts only (no invented figures).
   const stats = [
-    { value: "99.9%", labelKey: "stat.uptime" as const },
-    { value: "50K+", labelKey: "stat.trips" as const },
-    { value: "<2s", labelKey: "stat.gps" as const },
-    { value: "30%", labelKey: "stat.savings" as const },
+    { valueKey: "stat.roles.value" as const, labelKey: "stat.roles" as const },
+    { valueKey: "stat.lang.value" as const, labelKey: "stat.lang" as const },
+    { valueKey: "stat.gps.value" as const, labelKey: "stat.gps" as const },
+    { valueKey: "stat.chat.value" as const, labelKey: "stat.chat" as const },
   ];
 
   return (
@@ -193,7 +194,7 @@ const Landing = () => {
                 transition={{ delay: 1 + i * 0.1 }}
                 className="text-center"
               >
-                <p className="text-xl sm:text-2xl md:text-3xl font-display font-bold text-gradient">{s.value}</p>
+                <p className="text-xl sm:text-2xl md:text-3xl font-display font-bold text-gradient">{t(s.valueKey)}</p>
                 <p className="text-xs text-muted-foreground mt-1">{t(s.labelKey)}</p>
               </motion.div>
             ))}
