@@ -70,7 +70,15 @@
     --popover-foreground: 210 20% 12%;
 
     --primary: 43 100% 45%;
-    --primary-foreground: 0 0% 100%;
+    /* dark text on the yellow (white on it was 2.2:1; this is 9:1) */
+    --primary-foreground: 210 30% 4%;
+
+    /* Readable text shades for the light background (≥ 4.3:1 on page, cards and tinted badges).
+       The bright colours above stay for backgrounds, borders and icons. */
+    --primary-text: 32 100% 28%;
+    --warning-text: 28 95% 32%;
+    --success-text: 142 72% 27%;
+    --destructive-text: 0 72% 42%;
 
     --secondary: 40 20% 88%;
     --secondary-foreground: 210 20% 20%;
@@ -79,7 +87,7 @@
     --muted-foreground: 210 10% 40%;
 
     --accent: 43 100% 45%;
-    --accent-foreground: 0 0% 100%;
+    --accent-foreground: 210 30% 4%;
 
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
@@ -97,7 +105,7 @@
     --sidebar-background: 40 25% 94%;
     --sidebar-foreground: 210 20% 15%;
     --sidebar-primary: 43 100% 45%;
-    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-primary-foreground: 210 30% 4%;
     --sidebar-accent: 40 20% 90%;
     --sidebar-accent-foreground: 210 20% 15%;
     --sidebar-border: 40 15% 82%;
@@ -412,3 +420,10 @@
 @media (prefers-reduced-motion: reduce) {
   .eva-stop-next, .eva-accuracy { animation: none; }
 }
+
+/* ── Light theme: text in the brand / status colours uses the darker readable shades ── */
+.light .text-primary, .light .hover\:text-primary:hover, .light .group:hover .group-hover\:text-primary { color: hsl(var(--primary-text)); }
+.light .text-warning { color: hsl(var(--warning-text)); }
+.light .text-success { color: hsl(var(--success-text)); }
+.light .text-destructive { color: hsl(var(--destructive-text)); }
+.light .text-gradient, .light .text-gradient-wide { background-image: linear-gradient(135deg, hsl(var(--primary-text)), hsl(36 100% 38%)); }

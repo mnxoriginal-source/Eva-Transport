@@ -141,7 +141,7 @@ namespace Eva_Transport_API.Services
                 .Select(n => n.UserId).ToListAsync(ct);
             var preview = content.Length > 120 ? content[..120] + "…" : content;
             await notifications.NotifyAsync(recipients.Except(alreadyNotified), NotificationType.Message, $"New message from {senderName}", preview,
-                "/messages/" + conversationId, "Conversation", key, ct);
+                "/messages/" + conversationId, "Conversation", key, ct, NotificationText.Of("messageNew", ("sender", senderName), ("note", preview)));
             return dto;
         }
 

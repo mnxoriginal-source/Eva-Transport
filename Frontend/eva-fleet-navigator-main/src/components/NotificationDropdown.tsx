@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { api } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
-import { notificationVisual, tabForLink, useMarkRead } from "@/components/notifications";
+import { notificationText, notificationVisual, tabForLink, useMarkRead } from "@/components/notifications";
 import type { NotificationDto, PagedResult } from "@/lib/types";
 
 const NotificationDropdown = ({ onNavigate, role }: { onNavigate?: (tab: string) => void; role?: string }) => {
@@ -105,8 +105,8 @@ const NotificationDropdown = ({ onNavigate, role }: { onNavigate?: (tab: string)
                       <v.icon className="w-4 h-4" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className={`text-sm ${!n.isRead ? "font-medium" : ""}`}>{n.title}</p>
-                      <p className="text-xs text-muted-foreground line-clamp-2">{n.message}</p>
+                      <p className={`text-sm ${!n.isRead ? "font-medium" : ""}`}>{notificationText(n, t, language).title}</p>
+                      <p className="text-xs text-muted-foreground line-clamp-2">{notificationText(n, t, language).message}</p>
                       <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1"><Clock className="w-3 h-3" />{timeAgo(n.createdAt, language)}</p>
                     </div>
                     {!n.isRead && <div className="w-2 h-2 rounded-full bg-primary mt-2 shrink-0" />}

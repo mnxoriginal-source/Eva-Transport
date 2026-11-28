@@ -135,10 +135,10 @@ const DashboardLayout = ({ children }: Props) => {
           <button onClick={() => setSidebarOpen(true)} className="lg:hidden text-muted-foreground" aria-label={t("nav.menu")}>
             <Menu className="w-6 h-6" />
           </button>
-          <h2 className="font-display font-semibold text-lg">
+          <h2 className="font-display font-semibold text-lg truncate min-w-0">
             {t(config.nav.find((n) => n.id === activeTab)?.labelKey || "nav.dashboard")}
           </h2>
-          <div className="ms-auto flex items-center gap-2">
+          <div className="ms-auto flex items-center gap-2 shrink-0">
             <DevDatabaseBadge />
             <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-muted-foreground" title={rtLabel}>
               <span className={`w-2 h-2 rounded-full ${statusColor[rt]} ${rt === "connected" ? "animate-glow-pulse" : ""}`} /> {rtLabel}

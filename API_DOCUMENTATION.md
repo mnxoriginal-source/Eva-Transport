@@ -98,6 +98,8 @@ Every change is recorded in the report history and notifies the creator/assignee
 ## Notifications — `/api/notifications`
 GET `/` (`unreadOnly`), GET `/unread-count`, POST `/{id}/read`, POST `/read-all`, DELETE `/{id}`, POST `/broadcast` (Admin/Supervisor) `{ title, message, companyId?, role? }`. Types: Assignment, Report, ReportUpdate, Trip, Vehicle, Message, Account, System.
 
+`NotificationDto` also has `textKey` and `textArgs` (object of strings): the template the server used and its values, e.g. `busTripStatus` with `{ id, plate, tripStatus, note }`. The app renders `nt.{textKey}.title/message` in the reader's language (statuses, report types and priorities are codes such as `Delayed`, `BusMaintenance`, `High`; `start` is an ISO UTC time). `title`/`message` stay in English as the fallback. Broadcasts and notifications created before this change have `textKey: null`.
+
 ## Messaging — `/api/conversations`
 | GET `/` | conversations with participants, last message, unread count |
 |---|---|

@@ -288,6 +288,9 @@ export interface NotificationDto {
   isRead: boolean;
   createdAt: string;
   readAt: string | null;
+  /** translation template + values (null for broadcasts and older notifications) */
+  textKey?: string | null;
+  textArgs?: Record<string, string | null> | null;
 }
 
 export interface ParticipantDto { userId: string; fullName: string; role: ApiRole; lastReadAt: string | null }

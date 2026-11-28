@@ -354,6 +354,8 @@ export const extraTranslations = {
   "trip.driverFromVehicle": { en: "Filled in with the vehicle's assigned driver. Change the driver of a vehicle in Fleet.", ar: "يُملأ تلقائياً بالسائق المعيّن للمركبة. لتغيير سائق المركبة استخدم قسم الأسطول." },
   "trip.noAssignedDriver": { en: "no driver", ar: "بدون سائق" },
   "dev.badge": { en: "DEV DATABASE", ar: "قاعدة بيانات تجريبية" },
+  "lang.switch": { en: "Switch to Arabic", ar: "التبديل إلى الإنجليزية" },
+  "dev.badgeShort": { en: "DEV", ar: "تجريبي" },
   "dev.badgeHint": { en: "Connected to the test database Eva_Transport_API_Dev – nothing here is real data.", ar: "متصل بقاعدة البيانات التجريبية Eva_Transport_API_Dev – لا شيء هنا بيانات حقيقية." },
   "settings.database": { en: "Database", ar: "قاعدة البيانات" },
   "settings.devDatabaseNote": { en: "This is the test database (test accounts and sample data). Start the API with the \"http\" profile to use the real database.", ar: "هذه قاعدة البيانات التجريبية (حسابات تجريبية وبيانات نموذجية). شغّل الواجهة البرمجية بملف \"http\" لاستخدام قاعدة البيانات الحقيقية." },

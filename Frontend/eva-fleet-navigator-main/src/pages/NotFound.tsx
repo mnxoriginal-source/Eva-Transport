@@ -1,16 +1,10 @@
-import { useLocation, Link } from "react-router-dom";
-import { useEffect } from "react";
+import { Link } from "react-router-dom";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { motion } from "framer-motion";
 import ParticleField from "@/components/ParticleField";
 
 const NotFound = () => {
-  const location = useLocation();
   const { t } = useLanguage();
-
-  useEffect(() => {
-    console.error("404 Error: User attempted to access non-existent route:", location.pathname);
-  }, [location.pathname]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-mesh relative overflow-hidden">

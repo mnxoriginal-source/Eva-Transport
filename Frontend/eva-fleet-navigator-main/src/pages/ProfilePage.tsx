@@ -7,6 +7,8 @@ import { ArrowLeft, Info, KeyRound, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import evaLogo from "@/assets/eva-logo.png";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
+import ThemeToggle from "@/components/ThemeToggle";
 import { api, errorMessage } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { passwordOk } from "@/lib/password";
@@ -85,7 +87,11 @@ const ProfilePage = () => {
           <ArrowLeft className="w-5 h-5 rtl:rotate-180" />
         </button>
         <img src={evaLogo} alt="EVA Transport" className="h-8 w-auto rounded-lg" />
-        <h1 className="font-display font-bold text-lg">{t("profile.title")}</h1>
+        <h1 className="font-display font-bold text-lg truncate">{t("profile.title")}</h1>
+        <div className="ms-auto flex items-center gap-2 shrink-0">
+          <LanguageSwitcher />
+          <ThemeToggle />
+        </div>
       </header>
 
       <div className="relative z-10 max-w-2xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-6">

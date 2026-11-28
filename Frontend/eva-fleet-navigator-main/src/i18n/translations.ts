@@ -3,5 +3,6 @@ import { baseTranslations } from "./base";
 import { extraTranslations } from "./extra";
 import { featureTranslations } from "./features";
 import { demoTranslations } from "./demo";
+import { notificationTranslations } from "./notifications";
 
-export const translations = { ...baseTranslations, ...extraTranslations, ...featureTranslations, ...demoTranslations };
+export const translations = { ...baseTranslations, ...extraTranslations, ...featureTranslations, ...demoTranslations, ...notificationTranslations };

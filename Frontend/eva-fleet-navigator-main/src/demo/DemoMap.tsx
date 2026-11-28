@@ -9,6 +9,7 @@ import L from "leaflet";
 import { Crosshair, LocateFixed, Minus, Pause, Play, Plus } from "lucide-react";
 import { DARK_FILTER, TILE_ATTRIBUTION, TILE_URL, VEHICLE_COLORS, vehicleIcon, workerIcon } from "@/components/map/mapTheme";
 import { useLanguage } from "@/contexts/LanguageContext";
+import SafeMapUnmount from "@/components/map/SafeMapUnmount";
 import type { LatLng } from "./geo";
 import type { DemoRoute } from "./routes";
 import type { SimFrame } from "./useSimulatedVehicle";
@@ -93,6 +94,7 @@ export const DemoMap = ({ route, frame, stopStates, personStop, personLabel, fol
     <div className={`relative isolate overflow-hidden rounded-2xl border border-border/30 ${className ?? ""}`}>
       <MapContainer center={fit[0] ?? planned[0]} zoom={14} zoomControl={false} attributionControl className="h-full w-full" scrollWheelZoom={false}>
         <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} className={DARK_FILTER ? "eva-map-tiles" : undefined} />
+        <SafeMapUnmount />
         <MapHandle onMap={onMap} fit={follow ? [] : fit} center={follow ? frame.current.display : undefined} zoom={zoom} />
         <Polyline positions={planned} pathOptions={{ color: VEHICLE_COLORS[route.vehicle], weight: 3, opacity: 0.55, dashArray: "6 8" }} />
         {layers}

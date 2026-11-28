@@ -34,7 +34,8 @@ namespace Eva_Transport_API.DTOs
 
     // ── Notifications ──
     public record NotificationDto(long Id, NotificationType Type, string Title, string Message, string? Link,
-        string? EntityType, string? EntityId, bool IsRead, DateTime CreatedAt, DateTime? ReadAt);
+        string? EntityType, string? EntityId, bool IsRead, DateTime CreatedAt, DateTime? ReadAt,
+        string? TextKey = null, IReadOnlyDictionary<string, string?>? TextArgs = null);
 
     public class NotificationQuery : PagedQuery
     {

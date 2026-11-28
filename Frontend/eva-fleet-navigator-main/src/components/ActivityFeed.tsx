@@ -7,7 +7,7 @@ import { api, qs } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import type { NotificationDto, PagedResult } from "@/lib/types";
 import DataState, { Pager } from "@/components/common/DataState";
-import { notificationVisual, useMarkRead } from "./notifications";
+import { notificationText, notificationVisual, useMarkRead } from "./notifications";
 
 /**
  * Recent activity = the signed-in user's latest notifications from the API.
@@ -51,8 +51,8 @@ const ActivityFeed = ({ full = false }: { full?: boolean }) => {
                   <v.icon className="w-4 h-4" />
                 </div>
                 <div className="flex-1 min-w-0 cursor-default">
-                  <p className={`text-sm ${!n.isRead ? "font-medium" : ""}`}>{n.title}</p>
-                  {full && <p className="text-xs text-muted-foreground">{n.message}</p>}
+                  <p className={`text-sm ${!n.isRead ? "font-medium" : ""}`}>{notificationText(n, t, language).title}</p>
+                  {full && <p className="text-xs text-muted-foreground">{notificationText(n, t, language).message}</p>}
                   <p className="text-xs text-muted-foreground mt-0.5">{timeAgo(n.createdAt, language)}</p>
                 </div>
                 {full && (

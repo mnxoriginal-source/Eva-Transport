@@ -205,12 +205,13 @@ namespace Eva_Transport_API.Services
             var title = $"Bus trip #{trip.Id}: {to}";
             var msg = $"Bus {trip.bus!.PlateNumber} trip status is now {to}." + (string.IsNullOrWhiteSpace(req.Note) ? "" : $" Note: {req.Note!.Trim()}");
             var employeeUsers = await db.Users.Where(u => u.EmployeeId != null && db.BusTripEmployees.Any(a => a.BusTripId == id && a.EmployeeId == u.EmployeeId)).Select(u => u.Id).ToListAsync(ct);
-            await notifications.NotifyAsync(employeeUsers, NotificationType.Trip, title, msg, "/trips/bus/" + id, "BusTrip", id.ToString(), ct);
-            await notifications.NotifyManagersAsync(trip.bus.CompanyId, NotificationType.Trip, title, msg, "/trips/bus/" + id, "BusTrip", id.ToString(), me.UserId, ct);
+            var text = NotificationText.Of("busTripStatus", ("id", trip.Id), ("plate", trip.bus.PlateNumber), ("tripStatus", to), ("note", req.Note?.Trim()));
+            await notifications.NotifyAsync(employeeUsers, NotificationType.Trip, title, msg, "/trips/bus/" + id, "BusTrip", id.ToString(), ct, text);
+            await notifications.NotifyManagersAsync(trip.bus.CompanyId, NotificationType.Trip, title, msg, "/trips/bus/" + id, "BusTrip", id.ToString(), me.UserId, ct, text);
             if (!isDriver)
             {
                 var driverUser = await db.Users.Where(u => u.BusDriverId != null && u.BusDriverId == trip.BusDriverId).Select(u => u.Id).FirstOrDefaultAsync(ct);
-                if (driverUser is not null) await notifications.NotifyAsync([driverUser], NotificationType.Trip, title, msg, "/trips/bus/" + id, "BusTrip", id.ToString(), ct);
+                if (driverUser is not null) await notifications.NotifyAsync([driverUser], NotificationType.Trip, title, msg, "/trips/bus/" + id, "BusTrip", id.ToString(), ct, text);
             }
             return await GetAsync(id, ct);
         }
@@ -228,7 +229,8 @@ namespace Eva_Transport_API.Services
             await db.SaveChangesAsync(ct);
             var userId = await db.Users.Where(u => u.EmployeeId == employeeId).Select(u => u.Id).FirstOrDefaultAsync(ct);
             if (userId is not null)
-                await notifications.NotifyAsync([userId], NotificationType.Trip, "Pickup update", $"Your pickup status for bus {trip.bus!.PlateNumber} is now {a.PickupStatus}.", "/trips/bus/" + id, "BusTrip", id.ToString(), ct);
+                await notifications.NotifyAsync([userId], NotificationType.Trip, "Pickup update", $"Your pickup status for bus {trip.bus!.PlateNumber} is now {a.PickupStatus}.", "/trips/bus/" + id, "BusTrip", id.ToString(), ct,
+                    NotificationText.Of("pickupUpdate", ("plate", trip.bus!.PlateNumber), ("pickupStatus", a.PickupStatus)));
             return await GetAsync(id, ct);
         }
 
@@ -252,10 +254,12 @@ namespace Eva_Transport_API.Services
             var verb = isNew ? "assigned" : "updated";
             var driverUsers = await db.Users.Where(u => u.BusDriverId != null && u.BusDriverId == t.BusDriverId && u.Id != me.UserId).Select(u => u.Id).ToListAsync(ct);
             await notifications.NotifyAsync(driverUsers, NotificationType.Assignment, $"Trip {verb}",
-                $"Bus trip #{t.Id} with bus {t.Plate} starting {t.StartTime:yyyy-MM-dd HH:mm} UTC has been {verb}.", "/trips/bus/" + t.Id, "BusTrip", t.Id.ToString(), ct);
+                $"Bus trip #{t.Id} with bus {t.Plate} starting {t.StartTime:yyyy-MM-dd HH:mm} UTC has been {verb}.", "/trips/bus/" + t.Id, "BusTrip", t.Id.ToString(), ct,
+                NotificationText.Of(isNew ? "busTripAssigned" : "busTripUpdated", ("id", t.Id), ("plate", t.Plate), ("start", DateTime.SpecifyKind(t.StartTime, DateTimeKind.Utc))));
             var employeeUsers = await db.Users.Where(u => u.EmployeeId != null && t.Employees.Contains(u.EmployeeId.Value)).Select(u => u.Id).ToListAsync(ct);
             await notifications.NotifyAsync(employeeUsers, NotificationType.Assignment, $"Transport {verb}",
-                $"You are on bus {t.Plate} (trip #{t.Id}) starting {t.StartTime:yyyy-MM-dd HH:mm} UTC.", "/trips/bus/" + t.Id, "BusTrip", t.Id.ToString(), ct);
+                $"You are on bus {t.Plate} (trip #{t.Id}) starting {t.StartTime:yyyy-MM-dd HH:mm} UTC.", "/trips/bus/" + t.Id, "BusTrip", t.Id.ToString(), ct,
+                NotificationText.Of(isNew ? "transportAssigned" : "transportUpdated", ("id", t.Id), ("plate", t.Plate), ("start", DateTime.SpecifyKind(t.StartTime, DateTimeKind.Utc))));
         }
 
         internal static void ValidatePoint(double? lat, double? lng, string name)
@@ -391,8 +395,9 @@ namespace Eva_Transport_API.Services
 
             var title = $"Delivery DEL-{trip.Id}: {to}";
             var msg = $"Truck {trip.truck!.PlateNumber} trip to {trip.DestinationName ?? "destination"} is now {to}." + (string.IsNullOrWhiteSpace(req.Note) ? "" : $" Note: {req.Note!.Trim()}");
-            await notifications.NotifyManagersAsync(trip.truck.CompanyId, NotificationType.Trip, title, msg, "/trips/truck/" + id, "TruckTrip", id.ToString(), me.UserId, ct);
-            if (!isDriver) await NotifyDriverAsync(trip, $"set to {to}", ct);
+            await notifications.NotifyManagersAsync(trip.truck.CompanyId, NotificationType.Trip, title, msg, "/trips/truck/" + id, "TruckTrip", id.ToString(), me.UserId, ct,
+                NotificationText.Of("deliveryStatus", ("id", trip.Id), ("plate", trip.truck.PlateNumber), ("destination", trip.DestinationName), ("tripStatus", to), ("note", req.Note?.Trim())));
+            if (!isDriver) await NotifyDriverAsync(trip, $"set to {to}", ct, NotificationText.Of("deliveryStatusSet", ("id", trip.Id), ("destination", trip.DestinationName), ("tripStatus", to)));
             return await GetAsync(id, ct);
         }
 
@@ -408,13 +413,15 @@ namespace Eva_Transport_API.Services
             await tx.CommitAsync(ct);
         }
 
-        private async Task NotifyDriverAsync(TruckTrip trip, string verb, CancellationToken ct)
+        private async Task NotifyDriverAsync(TruckTrip trip, string verb, CancellationToken ct, NotificationText? text = null)
         {
+            text ??= NotificationText.Of(verb == "assigned" ? "deliveryAssigned" : "deliveryUpdated",
+                ("id", trip.Id), ("destination", trip.DestinationName), ("start", DateTime.SpecifyKind(trip.StartTime, DateTimeKind.Utc)));
             if (trip.TruckDriverId is null) return;
             var users = await db.Users.Where(u => u.TruckDriverId == trip.TruckDriverId && u.Id != me.UserId).Select(u => u.Id).ToListAsync(ct);
             await notifications.NotifyAsync(users, NotificationType.Assignment, $"Delivery {verb}",
                 $"Delivery DEL-{trip.Id} to {trip.DestinationName ?? "destination"} starting {trip.StartTime:yyyy-MM-dd HH:mm} UTC has been {verb}.",
-                "/trips/truck/" + trip.Id, "TruckTrip", trip.Id.ToString(), ct);
+                "/trips/truck/" + trip.Id, "TruckTrip", trip.Id.ToString(), ct, text);
         }
     }
 }

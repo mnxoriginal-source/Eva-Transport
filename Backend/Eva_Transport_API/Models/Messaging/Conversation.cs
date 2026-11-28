@@ -54,5 +54,9 @@ namespace Eva_Transport_API.Models.Messaging
         public bool IsRead { get; set; }
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public DateTime? ReadAt { get; set; }
+        /// <summary>Translation template of Title/Message (the app shows it in the reader's language); null for broadcasts and older rows.</summary>
+        public string? TextKey { get; set; }
+        /// <summary>JSON object with the template's values (ids, plates, statuses …).</summary>
+        public string? TextArgs { get; set; }
     }
 }

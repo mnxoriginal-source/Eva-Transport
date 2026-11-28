@@ -10,6 +10,7 @@ import { formatDateTime, timeAgo } from "@/lib/format";
 import { onRealtime } from "@/lib/realtime";
 import type { MapDataDto, VehicleLocationDto, VehicleMapDto, VehicleType } from "@/lib/types";
 import { addLivePoint, LiveTrails, mergeLiveTrails } from "@/components/map/liveTrail";
+import SafeMapUnmount from "@/components/map/SafeMapUnmount";
 import { bearing } from "@/demo/geo";
 import { pickupStatusKey } from "@/lib/labels";
 
@@ -128,6 +129,7 @@ const LiveMap = ({ showWorkers = true, showBuses = true, showTrucks = true, heig
     <div className={`${height} rounded-xl overflow-hidden border border-border/30 relative z-0 isolate`}>
       <MapContainer center={DEFAULT_CENTER} zoom={12} className="h-full w-full" zoomControl={false} ref={setMap}>
         <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} className={DARK_FILTER ? "eva-map-tiles" : undefined} />
+        <SafeMapUnmount />
         <FitToData points={fitPoints} />
         {follow && <Follow target={followed ? [followed.latitude!, followed.longitude!] : null} />}
         {routes.map((r) => (

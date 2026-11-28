@@ -225,7 +225,7 @@ namespace Eva_Transport_API.Services
             try { await emails.SendAccountStatusAsync(user.Email!, user.FullName, active, ct); }
             catch (Exception ex) { logger.LogWarning(ex, "Account status email failed for {UserId}", user.Id); }
             if (active)
-                await notifications.NotifyAsync([user.Id], NotificationType.Account, "Account activated", "Your account has been activated.", ct: ct);
+                await notifications.NotifyAsync([user.Id], NotificationType.Account, "Account activated", "Your account has been activated.", ct: ct, text: NotificationText.Of("accountActivated"));
             return await GetAsync(id, ct);
         }
 

@@ -112,7 +112,8 @@ namespace Eva_Transport_API.Services
             await tx.CommitAsync(ct);
 
             await notifications.NotifyManagersAsync(companyId, NotificationType.Report, $"New report: {report.Title}",
-                $"{type} report ({report.Priority}) submitted.", "/reports/" + report.Id, "Report", report.Id.ToString(), me.UserId, ct);
+                $"{type} report ({report.Priority}) submitted.", "/reports/" + report.Id, "Report", report.Id.ToString(), me.UserId, ct,
+                NotificationText.Of("reportNew", ("title", report.Title), ("reportType", type), ("priority", report.Priority)));
             return await GetAsync(report.Id, ct);
         }
 
@@ -199,9 +200,11 @@ namespace Eva_Transport_API.Services
             db.ReportHistory.Add(new ReportHistory { ReportId = id, ChangedByUserId = me.UserId, Action = "Assigned", FromStatus = from, ToStatus = r.Status, Note = Join($"Assigned to {assignee.FullName}.", req.Note) });
             await db.SaveChangesAsync(ct);
 
-            await notifications.NotifyAsync([assignee.Id], NotificationType.Assignment, $"Report assigned: {r.Title}", "A report has been assigned to you.", "/reports/" + id, "Report", id.ToString(), ct);
+            await notifications.NotifyAsync([assignee.Id], NotificationType.Assignment, $"Report assigned: {r.Title}", "A report has been assigned to you.", "/reports/" + id, "Report", id.ToString(), ct,
+                NotificationText.Of("reportAssignedToYou", ("title", r.Title)));
             if (r.CreatedByUserId != me.UserId && r.CreatedByUserId != assignee.Id)
-                await notifications.NotifyAsync([r.CreatedByUserId], NotificationType.ReportUpdate, $"Report update: {r.Title}", $"Your report was assigned to {assignee.FullName}.", "/reports/" + id, "Report", id.ToString(), ct);
+                await notifications.NotifyAsync([r.CreatedByUserId], NotificationType.ReportUpdate, $"Report update: {r.Title}", $"Your report was assigned to {assignee.FullName}.", "/reports/" + id, "Report", id.ToString(), ct,
+                    NotificationText.Of("reportAssigned", ("title", r.Title), ("assignee", assignee.FullName)));
             return await GetAsync(id, ct);
         }
 
@@ -257,7 +260,8 @@ namespace Eva_Transport_API.Services
 
             var recipients = new[] { r.CreatedByUserId, r.AssignedToUserId }.Where(x => x is not null && x != me.UserId).Cast<string>();
             await notifications.NotifyAsync(recipients, NotificationType.ReportUpdate, $"Report {to}: {r.Title}",
-                $"Status changed from {from} to {to}." + (string.IsNullOrWhiteSpace(req.Note) ? "" : $" {req.Note!.Trim()}"), "/reports/" + id, "Report", id.ToString(), ct);
+                $"Status changed from {from} to {to}." + (string.IsNullOrWhiteSpace(req.Note) ? "" : $" {req.Note!.Trim()}"), "/reports/" + id, "Report", id.ToString(), ct,
+                NotificationText.Of("reportStatus", ("title", r.Title), ("fromReportStatus", from), ("toReportStatus", to), ("note", req.Note?.Trim())));
             return await GetAsync(id, ct);
         }
 
@@ -268,7 +272,8 @@ namespace Eva_Transport_API.Services
             r.UpdatedAt = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
             var recipients = new[] { r.CreatedByUserId, r.AssignedToUserId }.Where(x => x is not null && x != me.UserId).Cast<string>();
-            await notifications.NotifyAsync(recipients, NotificationType.ReportUpdate, $"New comment: {r.Title}", Trunc(req.Note.Trim(), 300), "/reports/" + id, "Report", id.ToString(), ct);
+            await notifications.NotifyAsync(recipients, NotificationType.ReportUpdate, $"New comment: {r.Title}", Trunc(req.Note.Trim(), 300), "/reports/" + id, "Report", id.ToString(), ct,
+                NotificationText.Of("reportComment", ("title", r.Title), ("note", Trunc(req.Note.Trim(), 300))));
             return await GetAsync(id, ct);
         }
 
@@ -453,7 +458,8 @@ namespace Eva_Transport_API.Services
                 (id, companyId, plate) = (m.Id, truck.CompanyId, truck.PlateNumber);
             }
             await notifications.NotifyManagersAsync(companyId, NotificationType.Vehicle, $"Maintenance requested: {plate}", req.IssueDescription.Trim(),
-                $"/maintenance/{type.ToString().ToLowerInvariant()}/{id}", type + "Maintenance", id.ToString(), me.UserId, ct);
+                $"/maintenance/{type.ToString().ToLowerInvariant()}/{id}", type + "Maintenance", id.ToString(), me.UserId, ct,
+                NotificationText.Of("maintenanceRequested", ("plate", plate), ("note", req.IssueDescription.Trim())));
             return await GetAsync(type, id, ct);
         }
 

@@ -55,6 +55,8 @@ namespace Eva_Transport_API.Configurations
             builder.Property(n => n.Link).HasMaxLength(300);
             builder.Property(n => n.EntityType).HasMaxLength(50);
             builder.Property(n => n.EntityId).HasMaxLength(50);
+            builder.Property(n => n.TextKey).HasMaxLength(60);
+            builder.Property(n => n.TextArgs).HasMaxLength(2000);
             builder.HasIndex(n => new { n.UserId, n.IsRead, n.CreatedAt });
             builder.HasOne(n => n.user).WithMany().HasForeignKey(n => n.UserId).OnDelete(DeleteBehavior.Cascade);
         }

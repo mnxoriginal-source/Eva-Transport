@@ -1,6 +1,7 @@
 import { MapContainer, Marker, TileLayer, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import SafeMapUnmount from "@/components/map/SafeMapUnmount";
 import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
 import markerIcon from "leaflet/dist/images/marker-icon.png";
 import markerShadow from "leaflet/dist/images/marker-shadow.png";
@@ -23,6 +24,7 @@ const PickOnMap = ({ lat, lng, onPick }: { lat: number | null; lng: number | nul
   return (
     <div className="h-56 rounded-xl overflow-hidden border border-border">
       <MapContainer center={has ? [lat, lng] : DEFAULT_CENTER} zoom={has ? 15 : 11} className="h-full w-full" scrollWheelZoom>
+        <SafeMapUnmount />
         <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} />
         <ClickToPick onPick={onPick} />
         {has && <Marker position={[lat, lng]} draggable eventHandlers={{ dragend: (e) => { const p = (e.target as L.Marker).getLatLng(); onPick(Number(p.lat.toFixed(6)), Number(p.lng.toFixed(6))); } }} />}
