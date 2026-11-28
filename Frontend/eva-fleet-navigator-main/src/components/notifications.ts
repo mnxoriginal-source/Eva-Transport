@@ -58,6 +58,8 @@ export function notificationText(n: Pick<NotificationDto, "title" | "message" | 
     return v;
   };
   const fill = (template: string) => template.replace(/\{(\w+)\}/g, (_, name: string) =>
-    name === "noteSuffix" ? (args.note ? ` ${t("nt.notePrefix")} ${args.note}` : "") : value(name, args[name]));
+    name === "noteSuffix" ? (args.note ? ` ${t("nt.notePrefix")} ${args.note}` : "")
+    : name === "minutesSuffix" ? (args.minutes ? t("nt.minutesSuffix").replace("{minutes}", args.minutes) : "")
+    : value(name, args[name]));
   return { title: fill(t(titleKey)), message: fill(t(messageKey)) };
 }

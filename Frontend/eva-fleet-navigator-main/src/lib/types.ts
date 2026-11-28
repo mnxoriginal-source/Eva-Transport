@@ -383,3 +383,8 @@ export interface SystemStatusDto { emailProvider: string; emailConfigured: boole
 export interface DatabaseInfoDto { isDevDatabase: boolean }
 export interface GeocodeResultDto { displayName: string; latitude: number; longitude: number }
 export interface SetupStatusDto { requiresSetup: boolean; setupEnabled: boolean }
+
+/** Live ETA of a bus trip (GET /api/bus-trips/{id}/eta). Numbers are null unless status is "Ok". */
+export type EtaStatus = "Ok" | "WaitingForGps" | "Stopped" | "NotRunning";
+export interface StopEtaDto { employeeId: number; name: string; pickupLocation: string; pickupStatus: PickupStatus; order: number; distanceMeters: number | null; etaSeconds: number | null }
+export interface TripEtaDto { tripId: number; busId: number; busPlateNumber: string; tripStatus: TripStatus; status: EtaStatus; lastFixAt: string | null; speedKmh: number | null; computedAt: string; nextStopEmployeeId: number | null; stops: StopEtaDto[] }

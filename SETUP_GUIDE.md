@@ -223,3 +223,45 @@ Build output, dependencies and secrets are git-ignored (`bin/`, `obj/`, `.vs/`, 
 ```powershell
 git archive --format=zip -o eva-transport.zip HEAD
 ```
+
+## 12. Testing on your phone over HTTPS (GPS sharing)
+
+Phones only allow location access on HTTPS pages. The simplest way from Windows is a **Microsoft dev tunnel**: it gives your PC's dev server an `https://…devtunnels.ms` address with a real certificate, so nothing has to be installed on the phone. The tunnel is **private** – only you (signed in with the same Microsoft or GitHub account) can open it.
+
+One-time setup (PowerShell):
+```powershell
+winget install Microsoft.devtunnel        # then close and reopen PowerShell
+devtunnel user login                       # or: devtunnel user login -g  (GitHub account)
+devtunnel create eva-phone                 # a fixed tunnel, so the phone address never changes
+devtunnel port create eva-phone -p 8080
+```
+
+Every time you test:
+```powershell
+# 1. API on the dev database (terminal 1)
+cd Backend/Eva_Transport_API; dotnet run --launch-profile http-dev-data
+# 2. Web app (terminal 2) – it forwards /api and /hubs to the API, so only port 8080 needs the tunnel
+cd Frontend/eva-fleet-navigator-main; npm run dev
+# 3. Tunnel (terminal 3) – prints "Connect via browser: https://<id>-8080.<region>.devtunnels.ms"
+devtunnel host eva-phone
+```
+On the phone: open that `https://…-8080….devtunnels.ms` address → sign in with the same Microsoft/GitHub account when asked → press **Continue** on the dev-tunnels notice → sign in to EVA as a bus or truck driver → **Start sharing** → allow location. Keep the page open and the screen on while testing (the app also asks the browser to keep the screen awake).
+
+The Vite dev server only accepts the tunnel's host names (`server.allowedHosts` in `vite.config.ts`). Stop the tunnel with Ctrl+C when you are done. Avoid `--allow-anonymous`: it would let anyone with the link open your dev site.
+
+## 13. Testing the ETA without a bus (fake GPS)
+
+`Backend/scripts/fake-gps.mjs` signs in as a bus driver and drives that driver's current (or next) trip along its planned path – start → each waiting pickup point → destination – posting a GPS fix every 2 s, waiting at each stop and marking the worker picked up. Use the **dev database** only.
+
+1. In the app (as admin) make sure the driver has a trip today with at least one worker who has a pickup point (Trips → Add; picking the bus fills in its driver).
+2. Run the API on the dev database (`dotnet run --launch-profile http-dev-data`) and the web app.
+3. In another terminal, from the repository root:
+   ```powershell
+   $env:EVA_API="http://localhost:5017"; $env:EVA_DRIVER_EMAIL="busdriver@eva-dev.test"; $env:EVA_DRIVER_PASSWORD="<that driver's password>"
+   node Backend/scripts/fake-gps.mjs                 # 40 km/h; add --speed 120 to go faster
+   ```
+   The script starts a scheduled trip and prints the ETA the server computes.
+4. Watch as the worker (another browser or a private window): the dashboard and the map show **"Your bus arrives in ~X min"**, updating with every fix; a notification arrives when the bus is ~1 km away and another when it arrives. As the bus driver, the Status tab shows the ETA to the next stop.
+5. Stop the script (Ctrl+C) and wait 2 minutes: the worker sees **"Waiting for GPS"** instead of a number.
+
+Options: `--speed <km/h>`, `--interval <s>`, `--trip <id>`, `--dwell <s>`, `--no-pickup`, `--no-start`. The ETA uses the remaining distance along the planned path (through the remaining pickup points in order) ÷ the bus's average speed over its last few GPS fixes; there is no number when the newest fix is older than 2 minutes or the bus is stopped.

@@ -100,7 +100,7 @@ export const baseTranslations = {
   // Role intro content
   "role.worker.title": { en: "Your Commute,\nReimagined", ar: "تنقلك،\nبمفهوم جديد" },
   "role.worker.subtitle": { en: "Worker Platform", ar: "منصة العامل" },
-  "role.worker.heroDesc": { en: "Track your bus live, see your departure time and pickup point, and message your driver — all from your phone.", ar: "تتبّع حافلتك مباشرة، واعرف موعد التحرك ونقطة الاستلام، وراسل سائقك — كل ذلك من هاتفك." },
+  "role.worker.heroDesc": { en: "Track your bus live, see when it will reach your stop, and message your driver — all from your phone.", ar: "تتبّع حافلتك مباشرة، واعرف متى تصل إلى محطتك، وراسل سائقك — كل ذلك من هاتفك." },
   "role.bus.title": { en: "Drive Smarter,\nNot Harder", ar: "قُد بذكاء،\nوليس بجهد" },
   "role.bus.subtitle": { en: "Bus Driver Platform", ar: "منصة سائق الحافلة" },
   "role.bus.heroDesc": { en: "See the workers to pick up in order, follow your planned route, mark pickups and stay in touch with your workers and the administrator.", ar: "شاهد العمال المطلوب استلامهم بالترتيب، واتبع مسارك المخطط، وسجّل الاستلام، وابقَ على تواصل مع العمال والمسؤول." },
@@ -115,13 +115,13 @@ export const baseTranslations = {
   "role.worker.f1": { en: "Live Bus Tracking", ar: "تتبع الحافلات المباشر" },
   "role.worker.f1.desc": { en: "See your bus on a live map, together with your pickup point.", ar: "شاهد حافلتك على خريطة مباشرة مع نقطة استلامك." },
   "role.worker.f2": { en: "Routes & Arrivals", ar: "المسارات والوصول" },
-  "role.worker.f2.desc": { en: "See your next trip: the bus, the driver and their phone, the departure time and your pickup point.", ar: "اعرف رحلتك القادمة: الحافلة والسائق ورقم هاتفه وموعد التحرك ونقطة استلامك." },
+  "role.worker.f2.desc": { en: "See your next trip – bus, driver and phone, departure time – and, once the bus is on its way, an estimated arrival time at your stop.", ar: "اعرف رحلتك القادمة – الحافلة والسائق ورقم هاتفه وموعد التحرك – وبعد انطلاق الحافلة الوقت المتوقع لوصولها إلى محطتك." },
   "role.worker.f3": { en: "Quick Messages", ar: "رسائل سريعة" },
   "role.worker.f3.desc": { en: "Send a ready-made message to your driver, such as \"I will be late\".", ar: "أرسل رسالة جاهزة لسائقك مثل \"سأتأخر\"." },
   "role.worker.f4": { en: "Ask the Driver to Stop", ar: "اطلب من السائق التوقف" },
   "role.worker.f4.desc": { en: "Send the quick message \"Please stop here\" to your driver.", ar: "أرسل الرسالة السريعة \"من فضلك توقف هنا\" إلى سائقك." },
   "role.worker.f5": { en: "Smart Notifications", ar: "إشعارات ذكية" },
-  "role.worker.f5.desc": { en: "Get notified when your trip is scheduled or changed, delayed or cancelled.", ar: "احصل على إشعار عند جدولة رحلتك أو تغييرها أو تأخيرها أو إلغائها." },
+  "role.worker.f5.desc": { en: "Get notified when your bus is about 1 km away and when it arrives, and when your trip changes.", ar: "احصل على إشعار عندما تقترب حافلتك لمسافة كيلومتر تقريباً وعند وصولها، وعند تغيّر رحلتك." },
   "role.worker.f6": { en: "Report Problems", ar: "الإبلاغ عن مشاكل" },
   "role.worker.f6.desc": { en: "Report a problem to your administrator and follow its status and reply.", ar: "أبلغ المسؤول عن مشكلة وتابع حالتها والرد عليها." },
 
@@ -165,8 +165,8 @@ export const baseTranslations = {
   "role.admin.f6.desc": { en: "Reassign routes, respond to emergencies, and approve requests.", ar: "أعد تعيين المسارات واستجب للطوارئ ووافق على الطلبات." },
 
   // Role intro benefits
-  "role.worker.b1": { en: "Know your bus, driver and departure time in one place", ar: "اعرف حافلتك وسائقك وموعد التحرك في مكان واحد" },
-  "role.worker.b2": { en: "Notified when your trip changes", ar: "إشعار عند تغيّر رحلتك" },
+  "role.worker.b1": { en: "Know when your bus will reach your stop", ar: "اعرف متى تصل حافلتك إلى محطتك" },
+  "role.worker.b2": { en: "Notified when your bus is close and when it arrives", ar: "إشعار عند اقتراب حافلتك وعند وصولها" },
   "role.worker.b3": { en: "Direct messages to your driver", ar: "رسائل مباشرة إلى سائقك" },
   "role.worker.b4": { en: "Report problems and follow the answer", ar: "أبلغ عن المشاكل وتابع الرد" },
   "role.bus.b1": { en: "Your pickup list and route in one place", ar: "قائمة الاستلام ومسارك في مكان واحد" },

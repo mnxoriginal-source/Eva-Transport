@@ -15,6 +15,8 @@ import { useLanguage, TranslationKey } from "@/contexts/LanguageContext";
 import { api, errorMessage } from "@/lib/api";
 import { formatDateTime, formatTime } from "@/lib/format";
 import { pickupStatusKey } from "@/lib/labels";
+import { useTripEta } from "@/components/eta/useTripEta";
+import { NextStopEta } from "@/components/eta/EtaBanner";
 import type { BusDriverDashboardDto, BusTripDto, PickupStatus, TripStatus } from "@/lib/types";
 
 const TripCard = ({ trip }: { trip: BusTripDto }) => {
@@ -37,6 +39,7 @@ const BusDriverDashboard = () => {
   const trip = q.data?.currentTrip ?? null;
   const running = trip?.status === "InProgress" || trip?.status === "Delayed";
   const myBusId = trip?.busId ?? q.data?.buses[0]?.id;
+  const eta = useTripEta(running ? trip?.id : null, trip?.busId);
   const myBus = myBusId ? { type: "Bus" as const, id: myBusId } : null;
   const refresh = () => { qc.invalidateQueries({ queryKey: ["dashboard", "bus-driver"] }); qc.invalidateQueries({ queryKey: ["map"] }); };
 
@@ -119,6 +122,7 @@ const BusDriverDashboard = () => {
                   <h3 className="font-display font-semibold mb-4">{t("bus.update.title")}</h3>
                   {!trip ? <p className="text-sm text-muted-foreground">{t("trips.noActive")}</p> : (
                     <div className="space-y-3">
+                      <NextStopEta eta={eta.data} />
                       <TripCard trip={trip} />
                       {trip.status === "Scheduled" ? (
                         <button onClick={() => setStatus.mutate({ status: "InProgress" })} disabled={setStatus.isPending} className="w-full flex items-center justify-center gap-2 p-4 rounded-lg bg-primary text-primary-foreground font-medium">
@@ -161,6 +165,7 @@ const BusDriverDashboard = () => {
                         <p key={b.id} className="text-sm">{b.plateNumber} · {b.model ?? ""} · {t("field.capacitySeats")}: {b.capacity}</p>
                       )) : <p className="text-sm text-muted-foreground">{t("trips.noVehicle")}</p>}
                       <h4 className="text-xs uppercase tracking-wider text-muted-foreground pt-2">{t("trips.current")}</h4>
+                      {trip && <NextStopEta eta={eta.data} />}
                       {trip ? <TripCard trip={trip} /> : <p className="text-sm text-muted-foreground">{t("trips.none")}</p>}
                       {(q.data?.upcomingTrips.length ?? 0) > 0 && <h4 className="text-xs uppercase tracking-wider text-muted-foreground pt-2">{t("trips.upcoming")}</h4>}
                       {q.data?.upcomingTrips.map((u) => <TripCard key={u.id} trip={u} />)}

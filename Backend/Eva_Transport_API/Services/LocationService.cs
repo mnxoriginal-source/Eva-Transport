@@ -20,7 +20,7 @@ namespace Eva_Transport_API.Services
         Task<IReadOnlyList<LocationPointDto>> HistoryAsync(VehicleType type, int vehicleId, LocationHistoryQuery q, CancellationToken ct = default);
     }
 
-    public sealed class LocationService(AppDbContext db, ICurrentUser me, IRealtime realtime, BusinessClock clock) : ILocationService
+    public sealed class LocationService(AppDbContext db, ICurrentUser me, IRealtime realtime, BusinessClock clock, IEtaService eta) : ILocationService
     {
         /// <summary>
         /// Stores a GPS fix sent by the device of a driver assigned to the vehicle. Locations are never invented:
@@ -78,6 +78,8 @@ namespace Eva_Transport_API.Services
             await db.SaveChangesAsync(ct);
             var dto = new VehicleLocationDto(type, req.VehicleId, plate, companyId, req.Latitude, req.Longitude, req.SpeedKmh, req.Heading, req.AccuracyMeters, recordedAt, tripId, tripStatus);
             await realtime.ToTrackingAsync(companyId, watchers.Append(me.UserId), dto);
+            // "Your bus is about 1 km away" / "has arrived" – once per employee and trip
+            if (type == VehicleType.Bus && tripId is int busTripId) await eta.NotifyApproachAsync(busTripId, ct);
             return dto;
         }
 

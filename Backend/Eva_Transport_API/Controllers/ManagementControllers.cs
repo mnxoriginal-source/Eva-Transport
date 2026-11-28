@@ -140,10 +140,12 @@ namespace Eva_Transport_API.Controllers
     }
 
     [ApiController, Route("api/bus-trips"), Authorize(Roles = Roles.Admin + "," + Roles.Supervisor + "," + Roles.BusDriver + "," + Roles.Employee)]
-    public sealed class BusTripsController(IBusTripService trips) : ControllerBase
+    public sealed class BusTripsController(IBusTripService trips, IEtaService eta) : ControllerBase
     {
         [HttpGet] public Task<PagedResult<BusTripDto>> List([FromQuery] TripQuery q, CancellationToken ct) => trips.ListAsync(q, ct);
         [HttpGet("{id:int}")] public Task<BusTripDto> Get(int id, CancellationToken ct) => trips.GetAsync(id, ct);
+        /// <summary>Live ETA to the remaining pickup stops (driver, passengers – own stop only – and managers).</summary>
+        [HttpGet("{id:int}/eta")] public Task<TripEtaDto> Eta(int id, CancellationToken ct) => eta.GetAsync(id, ct);
 
         [HttpPost, Authorize(Roles = Roles.AdminOrSupervisor)]
         public async Task<ActionResult<BusTripDto>> Create(BusTripRequest req, CancellationToken ct)

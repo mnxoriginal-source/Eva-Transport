@@ -38,9 +38,9 @@ describe("server notifications are shown in the reader's language", () => {
 
   it("every server template has EN + AR title and message; broadcasts and older notifications keep their text", () => {
     const keys = ["reportNew", "reportAssignedToYou", "reportAssigned", "reportStatus", "reportComment", "maintenanceRequested", "messageNew", "busTripStatus", "pickupUpdate",
-      "busTripAssigned", "busTripUpdated", "transportAssigned", "transportUpdated", "deliveryStatus", "deliveryStatusSet", "deliveryAssigned", "deliveryUpdated", "accountActivated"];
+      "busTripAssigned", "busTripUpdated", "transportAssigned", "transportUpdated", "deliveryStatus", "deliveryStatusSet", "deliveryAssigned", "deliveryUpdated", "accountActivated", "busApproaching", "busArrived"];
     // the same keys the backend uses (Services/*.cs: NotificationText.Of("…"))
-    const backend = ["ReportService.cs", "MessagingService.cs", "TripService.cs", "UserService.cs"]
+    const backend = ["ReportService.cs", "MessagingService.cs", "TripService.cs", "UserService.cs", "EtaService.cs"]
       .map((f) => readFileSync(resolve(__dirname, "../../../../Backend/Eva_Transport_API/Services", f), "utf8")).join("\n");
     const used = new Set([...backend.matchAll(/NotificationText\.Of\((?:isNew \? )?"(\w+)"(?: : "(\w+)")?/g)].flatMap((m) => [m[1], m[2]]).filter(Boolean));
     for (const k of ["deliveryAssigned", "deliveryUpdated"]) used.add(k); // chosen with a verb in NotifyDriverAsync

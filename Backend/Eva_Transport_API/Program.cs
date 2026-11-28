@@ -176,6 +176,7 @@ namespace Eva_Transport_API
             builder.Services.AddScoped<IMaintenanceService, MaintenanceService>();
             builder.Services.AddScoped<IMessagingService, MessagingService>();
             builder.Services.AddScoped<ILocationService, LocationService>();
+            builder.Services.AddScoped<IEtaService, EtaService>();
             builder.Services.AddScoped<IDashboardService, DashboardService>();
             builder.Services.AddHttpClient<IGeocodingService, NominatimGeocodingService>((sp, http) =>
             {

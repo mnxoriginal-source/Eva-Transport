@@ -70,4 +70,14 @@ namespace Eva_Transport_API.DTOs
         public DateTime? From { get; set; }
         public DateTime? To { get; set; }
     }
+
+    /// <summary>ETA of one pickup stop. DistanceMeters/EtaSeconds are null when no number can be given.</summary>
+    public record StopEtaDto(int EmployeeId, string Name, string PickupLocation, PickupStatus PickupStatus, int Order, double? DistanceMeters, int? EtaSeconds);
+
+    /// <summary>
+    /// Live ETA of a bus trip. Status: "Ok" (numbers shown), "WaitingForGps" (no fix or older than 2 minutes),
+    /// "Stopped" (bus not moving) or "NotRunning" (trip not started / finished). Employees only get their own stop.
+    /// </summary>
+    public record TripEtaDto(int TripId, int BusId, string BusPlateNumber, TripStatus TripStatus, string Status, DateTime? LastFixAt, double? SpeedKmh,
+        DateTime ComputedAt, int? NextStopEmployeeId, IReadOnlyList<StopEtaDto> Stops);
 }

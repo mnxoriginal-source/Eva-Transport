@@ -20,7 +20,8 @@ describe("marketing copy is honest (Parts 3 and 4b)", () => {
   it("public texts make no invented claims", () => {
     expect(entries.length).toBeGreaterThan(80);
     const forbidden = [/\bAI\b/, /optimi[sz]ed/i, /every second/i, /exact arrival/i, /\d+\s*%/, /\d+K\+/, /<\s*2s/, /zero missed/i,
-      /live traffic/i, /reroute/i, /truck-specific road restrictions/i, /estimated arrival/i, /approaching/i, /create (your|an)? ?account/i, /sign up/i, /registration/i];
+      // (ETA and "bus is close" notifications are real since the ETA feature, so they are no longer listed here)
+      /live traffic/i, /reroute/i, /truck-specific road restrictions/i, /create (your|an)? ?account/i, /sign up/i, /registration/i];
     // a text may name a missing feature only to say it is not included
     const bad = entries.filter(([, v]) => !/not included/i.test(v.en)).flatMap(([k, v]) => forbidden.filter((re) => re.test(v.en)).map((re) => `${k}: "${v.en}" matches ${re}`));
     expect(bad).toEqual([]);

@@ -13,6 +13,8 @@ import { useLanguage, TranslationKey } from "@/contexts/LanguageContext";
 import { api } from "@/lib/api";
 import { formatDateTime, formatTime, timeAgo } from "@/lib/format";
 import { pickupStatusKey } from "@/lib/labels";
+import { useTripEta } from "@/components/eta/useTripEta";
+import { WorkerEta } from "@/components/eta/EtaBanner";
 import type { EmployeeDashboardDto } from "@/lib/types";
 
 const WorkerDashboard = () => {
@@ -20,11 +22,13 @@ const WorkerDashboard = () => {
   const q = useQuery({ queryKey: ["dashboard", "employee"], queryFn: () => api.get<EmployeeDashboardDto>("/api/dashboard/employee"), refetchInterval: 60_000 });
   const d = q.data;
   const next = d?.nextTrip;
+  const eta = useTripEta(next?.trip.id, next?.trip.busId);
+  const myEta = <WorkerEta eta={eta.data} employeeId={d?.employee?.id} compact />;
 
   return (
     <DashboardLayout>
       {(tab) => {
-        if (tab === "map") return <LiveMap height="h-[calc(100vh-10rem)]" showTrucks={false} followVehicle={next ? { type: "Bus", id: next.trip.busId } : null} followLabel="map.followMyBus" />;
+        if (tab === "map") return <LiveMap height="h-[calc(100vh-10rem)]" showTrucks={false} followVehicle={next ? { type: "Bus", id: next.trip.busId } : null} followLabel="map.followMyBus" overlay={myEta} />;
         if (tab === "messages") return <MessagesPanel />;
         if (tab === "notifications") return <ActivityFeed full />;
         if (tab === "report") return (
@@ -46,11 +50,12 @@ const WorkerDashboard = () => {
               </div>
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-2 space-y-6">
-                  <LiveMap showTrucks={false} followVehicle={next ? { type: "Bus", id: next.trip.busId } : null} followLabel="map.followMyBus" />
+                  <LiveMap showTrucks={false} followVehicle={next ? { type: "Bus", id: next.trip.busId } : null} followLabel="map.followMyBus" overlay={myEta} />
                   <div className="glass-card p-5 space-y-3">
                     <h3 className="font-display font-semibold">{t("trips.current")}</h3>
                     {!next ? <p className="text-sm text-muted-foreground">{t("dash.noTrip")}</p> : (
                       <div className="space-y-2 text-sm">
+                        <WorkerEta eta={eta.data} employeeId={d?.employee?.id} />
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-medium">#{next.trip.id} {next.trip.routeName ?? ""}</span>
                           <Badge variant={statusVariant(next.trip.status)}>{t(`tripStatus.${next.trip.status}` as TranslationKey)}</Badge>

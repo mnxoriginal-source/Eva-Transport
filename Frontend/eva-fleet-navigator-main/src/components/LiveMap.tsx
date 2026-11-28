@@ -73,9 +73,11 @@ interface Props {
   /** offers a "Follow" button for this vehicle (the worker's bus, or the driver's own vehicle) */
   followVehicle?: { type: VehicleType; id: number } | null;
   followLabel?: TranslationKey;
+  /** shown at the top of the map (e.g. the worker's "Your bus arrives in ~X min") */
+  overlay?: React.ReactNode;
 }
 
-const LiveMap = ({ showWorkers = true, showBuses = true, showTrucks = true, height = "h-[300px] sm:h-[400px] lg:h-[500px]", companyId, followVehicle, followLabel = "map.followMe" }: Props) => {
+const LiveMap = ({ showWorkers = true, showBuses = true, showTrucks = true, height = "h-[300px] sm:h-[400px] lg:h-[500px]", companyId, followVehicle, followLabel = "map.followMe", overlay }: Props) => {
   const { t, language } = useLanguage();
   const q = useQuery({
     queryKey: ["map", companyId],
@@ -196,6 +198,8 @@ const LiveMap = ({ showWorkers = true, showBuses = true, showTrucks = true, heig
           </button>
         )}
       </div>
+
+      {overlay && <div className="absolute top-3 inset-x-14 z-[1000] flex justify-center pointer-events-none"><div className="pointer-events-auto">{overlay}</div></div>}
 
       {/* Legend overlay */}
       <div className="absolute bottom-3 start-3 sm:bottom-4 sm:start-4 glass-card p-2 sm:p-3 z-[1000] text-xs space-y-1.5">

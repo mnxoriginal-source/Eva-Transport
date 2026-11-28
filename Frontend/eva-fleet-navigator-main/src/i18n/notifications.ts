@@ -43,6 +43,11 @@ export const notificationTranslations = {
   "nt.deliveryUpdated.title": { en: "Delivery updated", ar: "تم تحديث التوصيلة" },
   "nt.deliveryUpdated.message": { en: "Delivery DEL-{id} to {destination} starting {start} has been updated.", ar: "تم تحديث التوصيلة DEL-{id} إلى {destination}، وتبدأ {start}." },
 
+  "nt.busApproaching.title": { en: "Your bus is about 1 km away", ar: "حافلتك على بعد كيلومتر تقريباً" },
+  "nt.busApproaching.message": { en: "Bus {plate} is about 1 km from your pickup point ({stop}){minutesSuffix}.", ar: "الحافلة {plate} على بعد كيلومتر تقريباً من نقطة استلامك ({stop}){minutesSuffix}." },
+  "nt.busArrived.title": { en: "Your bus has arrived", ar: "وصلت حافلتك" },
+  "nt.busArrived.message": { en: "Bus {plate} is at your pickup point ({stop}).", ar: "الحافلة {plate} عند نقطة استلامك ({stop})." },
+  "nt.minutesSuffix": { en: ", about {minutes} min", ar: "، خلال {minutes} دقيقة تقريباً" },
   "nt.accountActivated.title": { en: "Account activated", ar: "تم تفعيل الحساب" },
   "nt.accountActivated.message": { en: "Your account has been activated.", ar: "تم تفعيل حسابك." },
 } as const;
