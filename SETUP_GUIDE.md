@@ -265,3 +265,43 @@ The Vite dev server only accepts the tunnel's host names (`server.allowedHosts` 
 5. Stop the script (Ctrl+C) and wait 2 minutes: the worker sees **"Waiting for GPS"** instead of a number.
 
 Options: `--speed <km/h>`, `--interval <s>`, `--trip <id>`, `--dwell <s>`, `--no-pickup`, `--no-start`. The ETA uses the remaining distance along the planned path (through the remaining pickup points in order) ÷ the bus's average speed over its last few GPS fixes; there is no number when the newest fix is older than 2 minutes or the bus is stopped.
+
+## 14. Presentation database (Eva_Transport_API_Demo)
+
+A third database with realistic, fictional data for demos – the real database is never touched.
+
+| Database | Start the API with |
+|---|---|
+| `Eva_Transport_API` (real) | `dotnet run --launch-profile http` |
+| `Eva_Transport_API_Dev` (testing) | `dotnet run --launch-profile http-dev-data` |
+| `Eva_Transport_API_Demo` (presentation) | `dotnet run --launch-profile http-demo-data` |
+
+Contents: 2 companies (Horizon Ceramics, Green Valley Foods), 4 buses, 2 trucks, 4 bus drivers, 2 truck drivers, 25 employees with pickup points on real Cairo streets (Nasr City, Heliopolis, Maadi, Giza), today's trips (one running, two finished this morning, two later today, one delivery on the road), 4 reports in different states with replies, 3 conversations and a broadcast. People, companies and plates are invented.
+
+Logins (demo database only; first sign-in already done, so no password change is asked):
+
+| Role | Email | Password |
+|---|---|---|
+| Admin | `admin@eva-demo.test` | `Demo#Admin2026` |
+| Bus driver (running trip) | `hassan.mahmoud@horizon-ceramics.test` | `Demo#User2026` |
+| Truck driver (delivery on the road) | `karim.saeed@horizon-ceramics.test` | `Demo#User2026` |
+| Employee (on the running trip, still waiting) | `nour.ashraf@horizon-ceramics.test` | `Demo#User2026` |
+| Employee (sent a report) | `mona.adel@horizon-ceramics.test` | `Demo#User2026` |
+| Any other person | `firstname.lastname@horizon-ceramics.test` / `@green-valley.test` | `Demo#User2026` |
+
+**Re-create it on the presentation day** (trip times are relative to when the script runs):
+```powershell
+# 1. remove the old copy (SSMS or sqlcmd):  DROP DATABASE [Eva_Transport_API_Demo]
+# 2. start the API on the empty demo database with a one-off setup token
+cd Backend/Eva_Transport_API
+$env:Bootstrap__SetupToken = "<any long random value>"; dotnet run --launch-profile http-demo-data
+# 3. in another terminal, from the repository root (takes ~5 minutes because sign-ins are rate-limited)
+$env:EVA_API = "http://localhost:5017"; $env:EVA_SETUP_TOKEN = "<same value>"; node Backend/scripts/seed-demo-data.mjs
+```
+The script stops without changes unless the API reports the database `Eva_Transport_API_Demo`.
+
+**Live bus during the presentation:** the running trip has no GPS yet ("Waiting for GPS"). To make the bus move and the ETA count down, run the fake-GPS script (§13) with Hassan's login:
+```powershell
+$env:EVA_API="http://localhost:5017"; $env:EVA_DRIVER_EMAIL="hassan.mahmoud@horizon-ceramics.test"; $env:EVA_DRIVER_PASSWORD="Demo#User2026"
+node Backend/scripts/fake-gps.mjs --speed 60
+```

@@ -30,6 +30,17 @@
         "ConnectionStrings__DefaultConnection": "Data Source=localhost;Database=Eva_Transport_API_Dev;Integrated Security=True;Encrypt=True;Trust Server Certificate=True",
         "Database__ApplyMigrationsOnStartup": "true"
       }
+    },
+    "http-demo-data": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": false,
+      "applicationUrl": "http://localhost:5017",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ConnectionStrings__DefaultConnection": "Data Source=localhost;Database=Eva_Transport_API_Demo;Integrated Security=True;Encrypt=True;Trust Server Certificate=True",
+        "Database__ApplyMigrationsOnStartup": "true"
+      }
     }
   }
 }
