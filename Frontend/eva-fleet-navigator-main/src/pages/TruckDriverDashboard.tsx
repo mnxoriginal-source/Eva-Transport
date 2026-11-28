@@ -4,7 +4,8 @@ import LiveMap from "@/components/LiveMap";
 import ActivityFeed from "@/components/ActivityFeed";
 import MessagesPanel from "@/components/MessagesPanel";
 import LocationSharing from "@/components/LocationSharing";
-import DataState, { Badge, statusVariant } from "@/components/common/DataState";
+import DataState, { Badge } from "@/components/common/DataState";
+import { statusVariant } from "@/lib/status";
 import { ReportForm, ReportsPanel } from "@/components/reports/Reports";
 import { Package, Navigation, Clock, CheckCircle, Play, Flag, Pause } from "lucide-react";
 import { toast } from "sonner";
@@ -25,6 +26,8 @@ const TruckDriverDashboard = () => {
   });
 
   const d = q.data;
+  const myTruckId = d?.currentTrip?.truckId ?? d?.trucks[0]?.id;
+  const myTruck = myTruckId ? { type: "Truck" as const, id: myTruckId } : null;
   const deliveries = [...(d?.todayTrips ?? []), ...(d?.upcomingTrips ?? [])];
   const next = deliveries.find((x) => x.status === "Scheduled" || x.status === "InProgress" || x.status === "Delayed");
 
@@ -45,7 +48,7 @@ const TruckDriverDashboard = () => {
       {(tab) => (
         <DataState isLoading={q.isLoading} error={q.error} onRetry={() => q.refetch()}>
           {(() => {
-            if (tab === "map") return <LiveMap showWorkers={false} showBuses={false} height="h-[calc(100vh-10rem)]" />;
+            if (tab === "map") return <LiveMap showWorkers={false} showBuses={false} height="h-[calc(100vh-10rem)]" followVehicle={myTruck} />;
             if (tab === "messages") return <MessagesPanel />;
             if (tab === "reports") return (
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
@@ -62,7 +65,7 @@ const TruckDriverDashboard = () => {
                     <div key={x.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-lg bg-secondary/50">
                       <div>
                         <p className="text-sm font-medium">{x.destination?.name ?? "—"}</p>
-                        <p className="text-xs text-muted-foreground">{x.reference} · ETA: {formatTime(x.endTime, language)} · {x.truckPlateNumber}{x.cargoDescription ? ` · ${x.cargoDescription}` : ""}</p>
+                        <p className="text-xs text-muted-foreground">{x.reference} · {t("truck.plannedEnd")}: {formatTime(x.endTime, language)} · {x.truckPlateNumber}{x.cargoDescription ? ` · ${x.cargoDescription}` : ""}</p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge variant={statusVariant(x.status)}>{t(`tripStatus.${x.status}` as TranslationKey)}</Badge>
@@ -84,7 +87,7 @@ const TruckDriverDashboard = () => {
                 </div>
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                   <div className="lg:col-span-2">
-                    <LiveMap showWorkers={false} showBuses={false} />
+                    <LiveMap showWorkers={false} showBuses={false} followVehicle={myTruck} />
                   </div>
                   <div className="space-y-6">
                     <LocationSharing vehicles={d?.trucks ?? []} />

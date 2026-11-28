@@ -47,7 +47,7 @@ const QuickMessage = () => {
             whileTap={{ scale: driverUserId ? 0.98 : 1 }}
             disabled={!driverUserId}
             onClick={() => setConfirmMsg(msg.labelKey)}
-            className={`flex items-center gap-3 p-4 rounded-lg ${msg.color} transition-all duration-200 text-left disabled:opacity-50 disabled:cursor-not-allowed`}
+            className={`flex items-center gap-3 p-4 rounded-lg ${msg.color} transition-all duration-200 text-start disabled:opacity-50 disabled:cursor-not-allowed`}
           >
             <msg.icon className="w-5 h-5 shrink-0" />
             <span className="text-sm font-medium">{t(msg.labelKey)}</span>

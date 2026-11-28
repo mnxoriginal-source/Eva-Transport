@@ -127,7 +127,7 @@ const Landing = () => {
         >
           <span className="sm:hidden">{t("roles.skip.short")}</span>
           <span className="hidden sm:inline">{t("roles.skip")}</span>
-          <ArrowRight className="w-4 h-4 shrink-0 group-hover:translate-x-1 transition-transform duration-300" />
+          <ArrowRight className="w-4 h-4 shrink-0 group-hover:translate-x-1 transition-transform duration-300 rtl:rotate-180" />
         </button>
       </motion.div>
 
@@ -252,7 +252,7 @@ const Landing = () => {
                       <h3 className="font-display font-semibold text-lg mb-2 group-hover:text-primary transition-colors duration-300">{t(f.titleKey)}</h3>
                       <p className="text-sm text-muted-foreground leading-relaxed">{t(f.descKey)}</p>
                       <span className="inline-flex items-center gap-1 text-xs text-primary mt-3 opacity-0 group-hover:opacity-100 transition-opacity">
-                        {t("feature.learnmore")} <ArrowRight className="w-3 h-3" />
+                        {t("feature.learnmore")} <ArrowRight className="w-3 h-3 rtl:rotate-180" />
                       </span>
                     </div>
                   </div>
@@ -286,7 +286,7 @@ const Landing = () => {
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                   onClick={() => handleRoleSelect(r.role)}
-                  className="glass-card-premium p-5 sm:p-7 text-left w-full group transition-all duration-500 hover:border-primary/40 min-h-[44px]"
+                  className="glass-card-premium p-5 sm:p-7 text-start w-full group transition-all duration-500 hover:border-primary/40 min-h-[44px]"
                   style={{ transformStyle: "preserve-3d" }}
                 >
                   <motion.div
@@ -301,7 +301,7 @@ const Landing = () => {
                   <p className="text-xs text-muted-foreground mb-5 leading-relaxed">{t(r.descKey)}</p>
                   <div className="flex items-center gap-2 text-primary text-xs font-semibold tracking-wider uppercase opacity-60 group-hover:opacity-100 transition-opacity duration-300">
                     <span>{t("role.enter")}</span>
-                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform duration-300" />
+                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform duration-300 rtl:rotate-180" />
                   </div>
                 </motion.button>
               </TiltCard>

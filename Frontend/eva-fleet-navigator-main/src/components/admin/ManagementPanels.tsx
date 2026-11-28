@@ -2,9 +2,11 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { KeyRound, Power, PowerOff, UserPlus } from "lucide-react";
-import EntityManager, { ConflictConfirm, FieldDef, FormValues, loadOptions, Option } from "@/components/common/EntityManager";
+import EntityManager, { ConflictConfirm, FieldDef, FormValues, Option } from "@/components/common/EntityManager";
+import { loadOptions } from "@/lib/options";
 import { CreateLoginDialog, Credentials, CredentialsDialog, ResetPasswordDialog } from "@/components/admin/AccountDialogs";
-import { Badge, statusVariant } from "@/components/common/DataState";
+import { Badge } from "@/components/common/DataState";
+import { statusVariant } from "@/lib/status";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage, TranslationKey } from "@/contexts/LanguageContext";
 import { api, errorMessage, qs } from "@/lib/api";
@@ -407,10 +409,12 @@ const BusTripManager = () => {
   const fields: FieldDef[] = [
     ...(isAdmin ? [{ key: "companyId", label: "field.company", type: "select", required: true, options: companyOptions } as FieldDef] : []),
     { key: "busId", label: "field.bus", type: "select", required: true, blockedWhen: (f) => needsCompany(company(f)), emptyText: "select.noBuses",
-      options: (f) => ({ key: ["buses", company(f)], load: () => loadOptions<VehicleDto>(`/api/buses${qs({ companyId: company(f), isActive: true, pageSize: 100 })}`, (b) => withDriver(b, `${b.plateNumber} (${b.capacity})`, t)) }),
+      searchable: true,
+      options: (f, search) => ({ key: ["buses", company(f), search], load: () => loadOptions<VehicleDto>(`/api/buses${qs({ companyId: company(f), isActive: true, search, pageSize: 20 })}`, (b) => withDriver(b, `${b.plateNumber} (${b.capacity})`, t)) }),
       onPick: (o, setValue) => setValue("busDriverId", (o?.meta?.driverId as string | null) ?? null) },
     { key: "busDriverId", label: "field.driver", type: "select", blockedWhen: (f) => needsCompany(company(f)), emptyText: "select.noDrivers", help: "trip.driverFromVehicle",
-      options: (f) => ({ key: ["bus-drivers", company(f)], load: () => loadOptions<DriverDto>(`/api/bus-drivers${qs({ companyId: company(f), isActive: true, pageSize: 100 })}`, (d) => ({ value: String(d.id), label: d.name })) }) },
+      searchable: true,
+      options: (f, search) => ({ key: ["bus-drivers", company(f), search], load: () => loadOptions<DriverDto>(`/api/bus-drivers${qs({ companyId: company(f), isActive: true, search, pageSize: 20 })}`, (d) => ({ value: String(d.id), label: d.name })) }) },
     { key: "startTime", label: "field.start", type: "datetime", required: true },
     { key: "endTime", label: "field.end", type: "datetime", required: true },
     { key: "routeName", label: "field.route", type: "text", maxLength: 100 },
@@ -421,7 +425,8 @@ const BusTripManager = () => {
     { key: "destinationLatitude", label: "field.latitude", type: "number", min: -90, max: 90 },
     { key: "destinationLongitude", label: "field.longitude", type: "number", min: -180, max: 180 },
     { key: "employeeIds", label: "field.employees", type: "multiselect", blockedWhen: (f) => needsCompany(company(f)), emptyText: "select.noEmployees",
-      options: (f) => ({ key: ["employees", company(f)], load: () => loadOptions<EmployeeDto>(`/api/employees${qs({ companyId: company(f), isActive: true, pageSize: 100 })}`, (e) => ({ value: String(e.id), label: `${e.name} · ${e.pickupLocation}` })) }) },
+      searchable: true,
+      options: (f, search) => ({ key: ["employees", company(f), search], load: () => loadOptions<EmployeeDto>(`/api/employees${qs({ companyId: company(f), isActive: true, search, pageSize: 20 })}`, (e) => ({ value: String(e.id), label: `${e.name} · ${e.pickupLocation}` })) }) },
   ];
   return (
     <EntityManager<BusTripDto>
@@ -434,6 +439,11 @@ const BusTripManager = () => {
         startLocationName: trip.start?.name, startLatitude: trip.start?.latitude, startLongitude: trip.start?.longitude,
         destinationName: trip.destination?.name, destinationLatitude: trip.destination?.latitude, destinationLongitude: trip.destination?.longitude,
         employeeIds: (trip.employees ?? []).map((e) => String(e.employeeId)),
+        __labels: {
+          busId: { [trip.busId]: trip.busPlateNumber },
+          busDriverId: trip.busDriverId ? { [trip.busDriverId]: trip.busDriverName ?? "" } : {},
+          employeeIds: Object.fromEntries((trip.employees ?? []).map((e) => [String(e.employeeId), e.name])),
+        },
       })}
       fromForm={(f) => ({
         busId: num(f.busId), busDriverId: num(f.busDriverId), startTime: fromLocalInput(String(f.startTime ?? "")), endTime: fromLocalInput(String(f.endTime ?? "")),
@@ -464,10 +474,12 @@ const TruckTripManager = () => {
   const fields: FieldDef[] = [
     ...(isAdmin ? [{ key: "companyId", label: "field.company", type: "select", required: true, options: companyOptions } as FieldDef] : []),
     { key: "truckId", label: "field.truck", type: "select", required: true, blockedWhen: (f) => needsCompany(company(f)), emptyText: "select.noTrucks",
-      options: (f) => ({ key: ["trucks", company(f)], load: () => loadOptions<VehicleDto>(`/api/trucks${qs({ companyId: company(f), isActive: true, pageSize: 100 })}`, (b) => withDriver(b, b.plateNumber, t)) }),
+      searchable: true,
+      options: (f, search) => ({ key: ["trucks", company(f), search], load: () => loadOptions<VehicleDto>(`/api/trucks${qs({ companyId: company(f), isActive: true, search, pageSize: 20 })}`, (b) => withDriver(b, b.plateNumber, t)) }),
       onPick: (o, setValue) => setValue("truckDriverId", (o?.meta?.driverId as string | null) ?? null) },
     { key: "truckDriverId", label: "field.driver", type: "select", blockedWhen: (f) => needsCompany(company(f)), emptyText: "select.noDrivers", help: "trip.driverFromVehicle",
-      options: (f) => ({ key: ["truck-drivers", company(f)], load: () => loadOptions<DriverDto>(`/api/truck-drivers${qs({ companyId: company(f), isActive: true, pageSize: 100 })}`, (d) => ({ value: String(d.id), label: d.name })) }) },
+      searchable: true,
+      options: (f, search) => ({ key: ["truck-drivers", company(f), search], load: () => loadOptions<DriverDto>(`/api/truck-drivers${qs({ companyId: company(f), isActive: true, search, pageSize: 20 })}`, (d) => ({ value: String(d.id), label: d.name })) }) },
     { key: "startTime", label: "field.start", type: "datetime", required: true },
     { key: "endTime", label: "field.end", type: "datetime", required: true },
     { key: "cargoDescription", label: "field.cargo", type: "textarea", maxLength: 500 },
@@ -487,6 +499,10 @@ const TruckTripManager = () => {
         startTime: toLocalInput(trip.startTime), endTime: toLocalInput(trip.endTime), cargoDescription: trip.cargoDescription,
         originName: trip.origin?.name, originLatitude: trip.origin?.latitude, originLongitude: trip.origin?.longitude,
         destinationName: trip.destination?.name, destinationLatitude: trip.destination?.latitude, destinationLongitude: trip.destination?.longitude,
+        __labels: {
+          truckId: { [trip.truckId]: trip.truckPlateNumber },
+          truckDriverId: trip.truckDriverId ? { [trip.truckDriverId]: trip.truckDriverName ?? "" } : {},
+        },
       })}
       fromForm={(f) => ({
         truckId: num(f.truckId), truckDriverId: num(f.truckDriverId), startTime: fromLocalInput(String(f.startTime ?? "")), endTime: fromLocalInput(String(f.endTime ?? "")),

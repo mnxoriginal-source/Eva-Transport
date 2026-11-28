@@ -2,13 +2,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { AuthProvider } from "@/contexts/AuthContext";
-import { LanguageProvider } from "@/contexts/LanguageContext";
-import { ThemeProvider } from "@/contexts/ThemeContext";
+import { AuthProvider } from "@/contexts/AuthProvider";
+import { LanguageProvider } from "@/contexts/LanguageProvider";
+import { ThemeProvider } from "@/contexts/ThemeProvider";
 import { ProtectedRoute } from "@/App";
 import LoginPage from "@/pages/LoginPage";
-import { roleConfig } from "@/components/DashboardLayout";
-import { allowedTypes } from "@/components/reports/Reports";
+import { roleConfig } from "@/components/roleConfig";
+import { allowedTypes } from "@/lib/reportTypes";
 import { session } from "@/lib/api";
 
 vi.mock("@/lib/realtime", () => ({

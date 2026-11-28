@@ -16,7 +16,7 @@ export const AuthShell = ({ title, subtitle, children }: { title: string; subtit
   return (
     <div className="min-h-screen flex items-center justify-center bg-background relative overflow-hidden p-5">
       <ParticleField count={12} />
-      <div className="absolute top-5 right-5 z-20 flex items-center gap-2">
+      <div className="absolute top-5 end-5 z-20 flex items-center gap-2">
         <LanguageSwitcher />
         <ThemeToggle />
       </div>
@@ -37,8 +37,8 @@ export const AuthShell = ({ title, subtitle, children }: { title: string; subtit
 
 const Field = ({ icon: Icon, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { icon: React.ElementType }) => (
   <div className="relative group">
-    <Icon className="absolute left-0 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
-    <input {...props} className="w-full bg-transparent border-b border-border pl-7 pb-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:border-primary transition-all duration-300 input-glow" />
+    <Icon className="absolute start-0 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+    <input {...props} className="w-full bg-transparent border-b border-border ps-7 pb-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:border-primary transition-all duration-300 input-glow" />
   </div>
 );
 

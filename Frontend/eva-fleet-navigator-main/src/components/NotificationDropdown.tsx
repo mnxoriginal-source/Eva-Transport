@@ -5,37 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { api } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
-import type { NotificationDto, NotificationType, PagedResult } from "@/lib/types";
-
-export const notificationVisual: Record<NotificationType, { icon: React.ElementType; color: string }> = {
-  Assignment: { icon: CheckCircle, color: "text-success" },
-  Report: { icon: AlertTriangle, color: "text-warning" },
-  ReportUpdate: { icon: AlertTriangle, color: "text-primary" },
-  Trip: { icon: Bus, color: "text-primary" },
-  Vehicle: { icon: Wrench, color: "text-warning" },
-  Message: { icon: MessageSquare, color: "text-primary" },
-  Account: { icon: User, color: "text-muted-foreground" },
-  System: { icon: Megaphone, color: "text-primary" },
-};
-
-/** Maps a notification link to the dashboard tab that shows it. */
-export function tabForLink(link: string | null, role: string | undefined): string | null {
-  if (!link) return null;
-  if (link.startsWith("/messages")) return "messages";
-  if (link.startsWith("/reports")) return role === "worker" ? "report" : "reports";
-  if (link.startsWith("/maintenance")) return role === "admin" ? "maintenance" : "reports";
-  if (link.startsWith("/trips/truck")) return role === "truck-driver" ? "deliveries" : "trips";
-  if (link.startsWith("/trips/bus")) return role === "bus-driver" ? "workers" : role === "worker" ? "dashboard" : "trips";
-  return null;
-}
-
-export const useMarkRead = () => {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (id: number) => api.post(`/api/notifications/${id}/read`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["notifications"] }),
-  });
-};
+import { notificationVisual, tabForLink, useMarkRead } from "@/components/notifications";
+import type { NotificationDto, PagedResult } from "@/lib/types";
 
 const NotificationDropdown = ({ onNavigate, role }: { onNavigate?: (tab: string) => void; role?: string }) => {
   const { t, language } = useLanguage();
@@ -93,7 +64,7 @@ const NotificationDropdown = ({ onNavigate, role }: { onNavigate?: (tab: string)
           <motion.span
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
-            className="absolute -top-0.5 -right-0.5 min-w-5 h-5 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center"
+            className="absolute -top-0.5 -end-0.5 min-w-5 h-5 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center"
           >
             {unreadCount > 99 ? "99+" : unreadCount}
           </motion.span>
@@ -107,7 +78,7 @@ const NotificationDropdown = ({ onNavigate, role }: { onNavigate?: (tab: string)
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.95 }}
             transition={{ duration: 0.2 }}
-            className="absolute right-0 top-full z-[3000] mt-2 w-[calc(100vw-2rem)] max-w-96 glass-card-premium notification-panel overflow-hidden"
+            className="absolute end-0 top-full z-[3000] mt-2 w-[calc(100vw-2rem)] max-w-96 glass-card-premium notification-panel overflow-hidden"
           >
             <div className="flex items-center justify-between px-4 py-3 border-b border-border/30">
               <h4 className="font-display font-semibold text-sm">{t("notif.title")}</h4>

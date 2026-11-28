@@ -82,7 +82,7 @@ const ProfilePage = () => {
       {/* Header */}
       <header className="relative z-10 flex items-center gap-4 px-6 lg:px-12 py-6 border-b border-border/30 bg-card/50 backdrop-blur-sm">
         <button onClick={() => navigate(-1)} className="text-muted-foreground hover:text-foreground transition-colors" aria-label={t("feature.back")}>
-          <ArrowLeft className="w-5 h-5" />
+          <ArrowLeft className="w-5 h-5 rtl:rotate-180" />
         </button>
         <img src={evaLogo} alt="EVA Transport" className="h-8 w-auto rounded-lg" />
         <h1 className="font-display font-bold text-lg">{t("profile.title")}</h1>
@@ -100,7 +100,7 @@ const ProfilePage = () => {
             <span className="text-xs text-primary tracking-wider uppercase mt-1">{t(roleLabelKeys[user.role])}</span>
           </div>
 
-          {me.isLoading && <p className="text-sm text-muted-foreground text-center"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />{t("common.loading")}</p>}
+          {me.isLoading && <p className="text-sm text-muted-foreground text-center"><Loader2 className="w-4 h-4 animate-spin inline me-2" />{t("common.loading")}</p>}
           {me.isError && <p className="text-sm text-destructive text-center">{errorMessage(me.error)}</p>}
 
           {me.data && !isAdmin && (

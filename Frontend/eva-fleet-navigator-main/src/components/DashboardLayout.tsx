@@ -14,67 +14,8 @@ import ThemeToggle from "@/components/ThemeToggle";
 import NotificationDropdown from "@/components/NotificationDropdown";
 import SignOutDialog from "@/components/SignOutDialog";
 import DevDatabaseBadge from "@/components/DevDatabaseBadge";
+import { roleConfig } from "@/components/roleConfig";
 import { onRealtimeStatus, ConnectionStatus } from "@/lib/realtime";
-
-type NavItem = { labelKey: TranslationKey; icon: React.ElementType; id: string };
-
-// Navigation is a UI convenience only – every action is authorised again by the API.
-export const roleConfig: Record<AppRole, { labelKey: TranslationKey; icon: React.ElementType; nav: NavItem[] }> = {
-  worker: {
-    labelKey: "role.worker",
-    icon: User,
-    nav: [
-      { labelKey: "nav.dashboard", icon: Home, id: "dashboard" },
-      { labelKey: "nav.map", icon: MapPin, id: "map" },
-      { labelKey: "nav.messages", icon: MessageSquare, id: "messages" },
-      { labelKey: "nav.notifications", icon: Bell, id: "notifications" },
-      { labelKey: "nav.report", icon: AlertTriangle, id: "report" },
-    ],
-  },
-  "bus-driver": {
-    labelKey: "role.bus",
-    icon: Bus,
-    nav: [
-      { labelKey: "nav.dashboard", icon: Home, id: "dashboard" },
-      { labelKey: "nav.routemap", icon: Navigation, id: "map" },
-      { labelKey: "nav.workers", icon: Users, id: "workers" },
-      { labelKey: "nav.status", icon: Clock, id: "status" },
-      { labelKey: "nav.reports", icon: FileText, id: "reports" },
-      { labelKey: "nav.messages", icon: MessageSquare, id: "messages" },
-    ],
-  },
-  "truck-driver": {
-    labelKey: "role.truck",
-    icon: Truck,
-    nav: [
-      { labelKey: "nav.dashboard", icon: Home, id: "dashboard" },
-      { labelKey: "nav.deliveries", icon: Package, id: "deliveries" },
-      { labelKey: "nav.routemap", icon: Navigation, id: "map" },
-      { labelKey: "nav.reports", icon: FileText, id: "reports" },
-      { labelKey: "nav.messages", icon: MessageSquare, id: "messages" },
-    ],
-  },
-  admin: {
-    labelKey: "role.administrator",
-    icon: Shield,
-    nav: [
-      { labelKey: "nav.dashboard", icon: Home, id: "dashboard" },
-      { labelKey: "nav.tracking", icon: MapPin, id: "map" },
-      { labelKey: "nav.users", icon: Users, id: "users" },
-      { labelKey: "nav.companies", icon: Building2, id: "companies" },
-      { labelKey: "nav.employees", icon: IdCard, id: "employees" },
-      { labelKey: "nav.fleet", icon: Bus, id: "fleet" },
-      { labelKey: "nav.drivers", icon: User, id: "drivers" },
-      { labelKey: "nav.trips", icon: Route, id: "trips" },
-      { labelKey: "nav.reports", icon: FileText, id: "reports" },
-      { labelKey: "nav.maintenance", icon: Wrench, id: "maintenance" },
-      { labelKey: "nav.analytics", icon: BarChart3, id: "analytics" },
-      { labelKey: "nav.messages", icon: MessageSquare, id: "messages" },
-      { labelKey: "nav.notifications", icon: Bell, id: "notifications" },
-      { labelKey: "nav.settings", icon: Settings, id: "settings" },
-    ],
-  },
-};
 
 interface Props {
   children: (activeTab: string, setTab: (tab: string) => void) => React.ReactNode;
@@ -124,10 +65,10 @@ const DashboardLayout = ({ children }: Props) => {
 
       {/* Sidebar */}
       <aside className={`
-        fixed lg:static inset-y-0 left-0 z-[2500] lg:z-auto w-72 shrink-0 flex flex-col
-        bg-sidebar border-r border-sidebar-border
+        fixed lg:static inset-y-0 start-0 z-[2500] lg:z-auto w-72 shrink-0 flex flex-col
+        bg-sidebar border-e border-sidebar-border
         transform transition-transform duration-300 ease-in-out
-        ${sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
+        ${sidebarOpen ? "translate-x-0" : "-translate-x-full rtl:translate-x-full lg:translate-x-0 lg:rtl:translate-x-0"}
       `}>
         {/* Logo */}
         <div className="flex items-center gap-3 px-6 py-5 border-b border-sidebar-border">
@@ -136,7 +77,7 @@ const DashboardLayout = ({ children }: Props) => {
             <h1 className="font-display font-bold text-lg text-foreground">EVA Transport</h1>
             <p className="text-xs text-muted-foreground truncate">{t(config.labelKey)} {t("dash.portal")}</p>
           </div>
-          <button onClick={() => setSidebarOpen(false)} className="lg:hidden ml-auto text-muted-foreground" aria-label={t("common.close")}>
+          <button onClick={() => setSidebarOpen(false)} className="lg:hidden ms-auto text-muted-foreground" aria-label={t("common.close")}>
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -191,13 +132,13 @@ const DashboardLayout = ({ children }: Props) => {
       <main className="flex-1 min-w-0 flex flex-col overflow-hidden">
         {/* Top bar */}
         <header className="sticky top-0 shrink-0 z-[2000] flex items-center gap-4 px-4 lg:px-8 py-4 border-b border-border bg-card/95 backdrop-blur-md">
-          <button onClick={() => setSidebarOpen(true)} className="lg:hidden text-muted-foreground" aria-label="Menu">
+          <button onClick={() => setSidebarOpen(true)} className="lg:hidden text-muted-foreground" aria-label={t("nav.menu")}>
             <Menu className="w-6 h-6" />
           </button>
           <h2 className="font-display font-semibold text-lg">
             {t(config.nav.find((n) => n.id === activeTab)?.labelKey || "nav.dashboard")}
           </h2>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ms-auto flex items-center gap-2">
             <DevDatabaseBadge />
             <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-muted-foreground" title={rtLabel}>
               <span className={`w-2 h-2 rounded-full ${statusColor[rt]} ${rt === "connected" ? "animate-glow-pulse" : ""}`} /> {rtLabel}

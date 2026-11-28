@@ -1,14 +1,5 @@
-import React, { createContext, useContext, useState, useCallback, useEffect, ReactNode } from "react";
-
-export type Theme = "dark" | "light";
-
-interface ThemeContextType {
-  theme: Theme;
-  setTheme: (theme: Theme) => void;
-  toggleTheme: () => void;
-}
-
-const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
+import { useState, useCallback, useEffect, ReactNode } from "react";
+import { ThemeContext, type Theme } from "./ThemeContext";
 
 export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   // Always open in dark mode — the site starts dark for every visitor.
@@ -35,10 +26,4 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
       {children}
     </ThemeContext.Provider>
   );
-};
-
-export const useTheme = () => {
-  const ctx = useContext(ThemeContext);
-  if (!ctx) return { theme: "dark" as Theme, setTheme: () => {}, toggleTheme: () => {} };
-  return ctx;
 };

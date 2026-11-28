@@ -30,7 +30,9 @@ export interface FieldDef {
   maxLength?: number;
   help?: TranslationKey;
   /** Static options or options loaded from the API (may depend on other form values). */
-  options?: Option[] | ((form: FormValues) => { key: unknown[]; load: () => Promise<Option[]> } | null);
+  options?: Option[] | ((form: FormValues, search: string) => { key: unknown[]; load: () => Promise<Option[]> } | null);
+  /** Select/multiselect with API options: adds a search box; the options function gets the typed text (for `search=`). */
+  searchable?: boolean;
   showWhen?: (form: FormValues) => boolean;
   /** Select/multiselect: shown but unusable until this returns null (e.g. "Choose the company first"). */
   blockedWhen?: (form: FormValues) => TranslationKey | null;
@@ -105,7 +107,7 @@ const GeoSearch = ({ onPick }: { onPick: (r: GeocodeResultDto) => void }) => {
       {results.length > 0 && (
         <div className="max-h-40 overflow-y-auto rounded-xl border border-border divide-y divide-border">
           {results.map((r, i) => (
-            <button type="button" key={i} onClick={() => { onPick(r); setResults([]); }} className="w-full text-left text-xs p-2 hover:bg-secondary/60">
+            <button type="button" key={i} onClick={() => { onPick(r); setResults([]); }} className="w-full text-start text-xs p-2 hover:bg-secondary/60">
               {r.displayName}
             </button>
           ))}
@@ -119,7 +121,10 @@ const FieldInput = ({ field, form, setValue, editing, error }: { field: FieldDef
   const { t } = useLanguage();
   const id = `f-${field.key}`;
   const blocked = field.blockedWhen?.(form) ?? null;
-  const dynamic = typeof field.options === "function" && !blocked ? field.options(form) : null;
+  const [search, setSearch] = useState("");
+  const [searched, setSearched] = useState("");
+  useEffect(() => { const h = setTimeout(() => setSearched(search.trim()), 300); return () => clearTimeout(h); }, [search]);
+  const dynamic = typeof field.options === "function" && !blocked ? field.options(form, field.searchable ? searched : "") : null;
   const optionsQuery = useQuery({
     queryKey: ["options", field.key, ...(dynamic?.key ?? [])],
     queryFn: () => dynamic!.load(),
@@ -127,13 +132,20 @@ const FieldInput = ({ field, form, setValue, editing, error }: { field: FieldDef
     staleTime: 30_000,
     retry: 1,
   });
-  const options: Option[] = Array.isArray(field.options) ? field.options : optionsQuery.data ?? [];
   const value = form[field.key];
+  const loadedOptions: Option[] = Array.isArray(field.options) ? field.options : optionsQuery.data ?? [];
+  // Labels of values seen so far (and of the record being edited: form.__labels[field]), so a chosen value stays
+  // visible even when the current search does not return it.
+  const known = useRef(new Map<string, string>(Object.entries(((form.__labels as Record<string, Record<string, string>> | undefined)?.[field.key]) ?? {})));
+  loadedOptions.forEach((o) => known.current.set(o.value, o.label));
+  const chosen = (Array.isArray(value) ? value.map(String) : value === null || value === undefined || value === "" ? [] : [String(value)]);
+  const missingChosen = chosen.filter((v) => !loadedOptions.some((o) => o.value === v)).map((v) => ({ value: v, label: known.current.get(v) ?? `#${v}` }));
+  const options: Option[] = field.searchable ? [...missingChosen, ...loadedOptions] : loadedOptions;
   const disabled = !!blocked || (field.disabledWhen?.(form, editing) ?? false);
   // State of a loaded list: blocked by another field, loading, failed, or empty.
   const loadFailed = !!dynamic && optionsQuery.isError;
   const loaded = Array.isArray(field.options) || (!!dynamic && optionsQuery.isSuccess);
-  const empty = loaded && options.length === 0;
+  const empty = loaded && options.length === 0 && !searched;
   const emptyText: TranslationKey = (typeof field.emptyText === "function" ? field.emptyText(form) : field.emptyText) ?? "select.empty";
   const listState: ReactNode = blocked
     ? <p className="text-xs text-muted-foreground mt-1" data-testid={`${id}-blocked`}>{t(blocked)}</p>
@@ -145,6 +157,15 @@ const FieldInput = ({ field, form, setValue, editing, error }: { field: FieldDef
       : empty ? <p className="text-xs text-muted-foreground mt-1">{t(emptyText)}</p> : null;
   const [showMap, setShowMap] = useState(false);
   const required = field.requiredWhen ? field.requiredWhen(form, editing) : field.required;
+
+  const searchBox = field.searchable && (field.type === "select" || field.type === "multiselect") && !blocked ? (
+    <div className="relative mb-1.5">
+      <Search className="w-3.5 h-3.5 absolute start-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+      <input type="search" className={`${inputClass} ps-8 py-1.5 text-xs`} placeholder={t("select.typeToSearch")} aria-label={`${t(field.label)} – ${t("common.search")}`}
+        value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
+      {searched && loaded && loadedOptions.length === 0 && <p className="text-[11px] text-muted-foreground mt-1">{t("select.noMatch")}</p>}
+    </div>
+  ) : null;
 
   let control: ReactNode;
   switch (field.type) {
@@ -217,6 +238,7 @@ const FieldInput = ({ field, form, setValue, editing, error }: { field: FieldDef
           {t(field.label)}{required && " *"}
         </label>
       )}
+      {searchBox}
       {control}
       {(field.type === "select" || field.type === "multiselect") && listState}
       {field.geocode && !disabled && (
@@ -349,8 +371,8 @@ function EntityManager<T extends { id: number | string }>(props: Props<T>) {
             </select>
           ))}
           <div className="relative">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <input className="bg-secondary/50 border border-border rounded-lg pl-9 pr-3 py-2 text-xs w-44" placeholder={t("common.search")} value={search} onChange={(e) => setSearch(e.target.value)} />
+            <Search className="w-4 h-4 absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <input className="bg-secondary/50 border border-border rounded-lg ps-9 pe-3 py-2 text-xs w-44" placeholder={t("common.search")} value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
           {props.canCreate !== false && (
             <button onClick={openCreate} className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:opacity-90 transition-opacity">
@@ -364,16 +386,16 @@ function EntityManager<T extends { id: number | string }>(props: Props<T>) {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-left text-xs uppercase tracking-wider text-muted-foreground border-b border-border">
-                {props.columns.map((c, i) => <th key={i} className={`py-2 pr-4 font-medium ${c.className ?? ""}`}>{t(c.label)}</th>)}
-                <th className="py-2 text-right font-medium">{t("common.actions")}</th>
+              <tr className="text-start text-xs uppercase tracking-wider text-muted-foreground border-b border-border">
+                {props.columns.map((c, i) => <th key={i} className={`py-2 pe-4 font-medium ${c.className ?? ""}`}>{t(c.label)}</th>)}
+                <th className="py-2 text-end font-medium">{t("common.actions")}</th>
               </tr>
             </thead>
             <tbody>
               {data?.items.map((row) => (
                 <tr key={row.id} className="border-b border-border/40 hover:bg-secondary/30">
-                  {props.columns.map((c, i) => <td key={i} className={`py-3 pr-4 align-top ${c.className ?? ""}`}>{c.render(row)}</td>)}
-                  <td className="py-3 text-right whitespace-nowrap">
+                  {props.columns.map((c, i) => <td key={i} className={`py-3 pe-4 align-top ${c.className ?? ""}`}>{c.render(row)}</td>)}
+                  <td className="py-3 text-end whitespace-nowrap">
                     <div className="inline-flex items-center gap-1">
                       {props.extraActions?.(row, refresh)}
                       {(props.canEdit?.(row) ?? true) && (
@@ -444,7 +466,3 @@ function EntityManager<T extends { id: number | string }>(props: Props<T>) {
 }
 
 export default EntityManager;
-
-/** Loads `{id,name}`-like lists for select options. */
-export const loadOptions = async <T,>(path: string, map: (x: T) => Option): Promise<Option[]> =>
-  (await api.get<PagedResult<T>>(path)).items.map(map);

@@ -181,9 +181,9 @@ const AdminDashboard = () => {
                 <div className="glass-card p-5">
                   <h3 className="font-display font-semibold mb-3">{t("admin.quickactions")}</h3>
                   <div className="space-y-2">
-                    <button onClick={() => setTab("trips")} className="w-full text-left p-3 rounded-lg bg-secondary/50 text-sm hover:bg-secondary transition-colors">{t("admin.sendreplacement")}</button>
-                    <button onClick={() => setBroadcast(true)} className="w-full text-left p-3 rounded-lg bg-secondary/50 text-sm hover:bg-secondary transition-colors">{t("admin.broadcast")}</button>
-                    <button onClick={() => setTab("reports")} className="w-full text-left p-3 rounded-lg bg-secondary/50 text-sm hover:bg-secondary transition-colors">{t("admin.viewreports")}</button>
+                    <button onClick={() => setTab("trips")} className="w-full text-start p-3 rounded-lg bg-secondary/50 text-sm hover:bg-secondary transition-colors">{t("admin.sendreplacement")}</button>
+                    <button onClick={() => setBroadcast(true)} className="w-full text-start p-3 rounded-lg bg-secondary/50 text-sm hover:bg-secondary transition-colors">{t("admin.broadcast")}</button>
+                    <button onClick={() => setTab("reports")} className="w-full text-start p-3 rounded-lg bg-secondary/50 text-sm hover:bg-secondary transition-colors">{t("admin.viewreports")}</button>
                   </div>
                 </div>
               </div>

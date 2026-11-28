@@ -4,7 +4,8 @@ import LiveMap from "@/components/LiveMap";
 import ActivityFeed from "@/components/ActivityFeed";
 import MessagesPanel from "@/components/MessagesPanel";
 import LocationSharing from "@/components/LocationSharing";
-import DataState, { Badge, statusVariant } from "@/components/common/DataState";
+import DataState, { Badge } from "@/components/common/DataState";
+import { statusVariant } from "@/lib/status";
 import { ReportForm, ReportsPanel } from "@/components/reports/Reports";
 import { motion } from "framer-motion";
 import { Users, Navigation, Clock, CheckCircle, AlertTriangle, CloudRain, Wrench, Play, Flag, Bus } from "lucide-react";
@@ -13,6 +14,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLanguage, TranslationKey } from "@/contexts/LanguageContext";
 import { api, errorMessage } from "@/lib/api";
 import { formatDateTime, formatTime } from "@/lib/format";
+import { pickupStatusKey } from "@/lib/labels";
 import type { BusDriverDashboardDto, BusTripDto, PickupStatus, TripStatus } from "@/lib/types";
 
 const TripCard = ({ trip }: { trip: BusTripDto }) => {
@@ -34,6 +36,8 @@ const BusDriverDashboard = () => {
   const q = useQuery({ queryKey: ["dashboard", "bus-driver"], queryFn: () => api.get<BusDriverDashboardDto>("/api/dashboard/bus-driver"), refetchInterval: 60_000 });
   const trip = q.data?.currentTrip ?? null;
   const running = trip?.status === "InProgress" || trip?.status === "Delayed";
+  const myBusId = trip?.busId ?? q.data?.buses[0]?.id;
+  const myBus = myBusId ? { type: "Bus" as const, id: myBusId } : null;
   const refresh = () => { qc.invalidateQueries({ queryKey: ["dashboard", "bus-driver"] }); qc.invalidateQueries({ queryKey: ["map"] }); };
 
   const setStatus = useMutation({
@@ -43,8 +47,8 @@ const BusDriverDashboard = () => {
   });
   const breakdown = useMutation({
     mutationFn: async () => {
-      await api.post("/api/reports", { type: "VehicleBreakdown", title: `Breakdown – ${trip!.busPlateNumber}`, description: `Breakdown reported by the driver during trip #${trip!.id}.`, priority: "Critical", busId: trip!.busId, busTripId: trip!.id });
-      if (trip!.status !== "Scheduled") await api.patch(`/api/bus-trips/${trip!.id}/status`, { status: "Delayed", note: "Breakdown" });
+      await api.post("/api/reports", { type: "VehicleBreakdown", title: t("bus.breakdownTitle").replace("{plate}", trip!.busPlateNumber), description: t("bus.breakdownDesc").replace("{id}", String(trip!.id)), priority: "Critical", busId: trip!.busId, busTripId: trip!.id });
+      if (trip!.status !== "Scheduled") await api.patch(`/api/bus-trips/${trip!.id}/status`, { status: "Delayed", note: t("bus.breakdown") });
     },
     onSuccess: () => { toast.success(t("trips.breakdownReported")); refresh(); qc.invalidateQueries({ queryKey: ["reports"] }); },
     onError: (e) => toast.error(errorMessage(e)),
@@ -64,19 +68,18 @@ const BusDriverDashboard = () => {
     { labelKey: trip?.status === "Delayed" ? "trips.resume" : "bus.ontime", icon: CheckCircle, color: "bg-success/10 text-success border-success/20",
       run: () => setStatus.mutate({ status: "InProgress" }), disabled: trip?.status === "InProgress" },
     { labelKey: "bus.delayed", icon: Clock, color: "bg-warning/10 text-warning border-warning/20", run: () => setStatus.mutate({ status: "Delayed", note: t("bus.delayed") }) },
-    { labelKey: "bus.blocked", icon: AlertTriangle, color: "bg-destructive/10 text-destructive border-destructive/20", run: () => setStatus.mutate({ status: "Delayed", note: "Road blocked" }) },
-    { labelKey: "bus.traffic", icon: CloudRain, color: "bg-muted text-muted-foreground border-border", run: () => setStatus.mutate({ status: "Delayed", note: "Heavy traffic" }) },
+    { labelKey: "bus.blocked", icon: AlertTriangle, color: "bg-destructive/10 text-destructive border-destructive/20", run: () => setStatus.mutate({ status: "Delayed", note: t("bus.blocked") }) },
+    { labelKey: "bus.traffic", icon: CloudRain, color: "bg-muted text-muted-foreground border-border", run: () => setStatus.mutate({ status: "Delayed", note: t("bus.traffic") }) },
     { labelKey: "bus.breakdown", icon: Wrench, color: "bg-destructive/10 text-destructive border-destructive/20", run: () => breakdown.mutate() },
   ];
 
-  const pickupLabel: Record<PickupStatus, TranslationKey> = { Waiting: "trips.waiting", PickedUp: "trips.pickedUp", Absent: "trips.absent", DroppedOff: "trips.droppedOff" };
 
   return (
     <DashboardLayout>
       {(tab) => (
         <DataState isLoading={q.isLoading} error={q.error} onRetry={() => q.refetch()}>
           {(() => {
-            if (tab === "map") return <LiveMap height="h-[calc(100vh-10rem)]" showTrucks={false} />;
+            if (tab === "map") return <LiveMap height="h-[calc(100vh-10rem)]" showTrucks={false} followVehicle={myBus} />;
             if (tab === "messages") return <MessagesPanel />;
             if (tab === "reports") return (
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
@@ -97,10 +100,10 @@ const BusDriverDashboard = () => {
                           <p className="text-xs text-muted-foreground">{w.pickupLocation} · {w.phone}</p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant={statusVariant(w.pickupStatus)}>{t(pickupLabel[w.pickupStatus])}</Badge>
+                          <Badge variant={statusVariant(w.pickupStatus)}>{t(pickupStatusKey[w.pickupStatus])}</Badge>
                           {running && (["PickedUp", "Absent", "DroppedOff"] as PickupStatus[]).filter((s) => s !== w.pickupStatus).map((s) => (
                             <button key={s} disabled={pickup.isPending} onClick={() => pickup.mutate({ employeeId: w.employeeId, status: s })} className="text-xs px-2.5 py-1 rounded-lg bg-secondary hover:bg-secondary/70">
-                              {t(pickupLabel[s])}
+                              {t(pickupStatusKey[s])}
                             </button>
                           ))}
                         </div>
@@ -151,7 +154,7 @@ const BusDriverDashboard = () => {
                 </div>
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                   <div className="lg:col-span-2 space-y-6">
-                    <LiveMap showWorkers showTrucks={false} />
+                    <LiveMap showWorkers showTrucks={false} followVehicle={myBus} />
                     <div className="glass-card p-5 space-y-3">
                       <h3 className="font-display font-semibold flex items-center gap-2"><Bus className="w-4 h-4 text-primary" />{t("trips.assignedVehicle")}</h3>
                       {q.data?.buses.length ? q.data.buses.map((b) => (

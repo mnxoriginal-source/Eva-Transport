@@ -102,7 +102,7 @@ const RoleIntroPage = ({ pendingRole }: { pendingRole: UserRole }) => {
       <div className="fixed inset-0 grid-bg opacity-20 pointer-events-none" />
 
       {/* ── fixed top bar ── */}
-      <div className="fixed top-0 left-0 right-0 z-50 px-6 py-4 flex items-center justify-between bg-gradient-to-b from-background to-transparent">
+      <div className="fixed top-0 start-0 end-0 z-50 px-6 py-4 flex items-center justify-between bg-gradient-to-b from-background to-transparent">
         <div className="flex items-center gap-3">
           <img src={evaLogo} alt="EVA" className="h-10 w-auto rounded-lg" />
           <span className="font-display font-bold text-sm hidden sm:block">{t("eva.transport")}</span>
@@ -214,7 +214,7 @@ const RoleIntroPage = ({ pendingRole }: { pendingRole: UserRole }) => {
                 <h3 className="font-display font-semibold text-lg mb-2">{t(f.titleKey)}</h3>
                 <p id={`fd-${f.slug}`} className="text-sm text-muted-foreground leading-relaxed">{t(f.descKey)}</p>
                 <span className="inline-flex items-center gap-1 text-xs text-primary mt-3">
-                  {t("feature.learnmore")} <ArrowRight className="w-3 h-3" />
+                  {t("feature.learnmore")} <ArrowRight className="w-3 h-3 rtl:rotate-180" />
                 </span>
               </motion.button>
             ))}
@@ -248,8 +248,8 @@ const RoleIntroPage = ({ pendingRole }: { pendingRole: UserRole }) => {
             {content.benefitKeys.map((bKey, i) => (
               <motion.div
                 key={i}
-                initial={{ opacity: 0, x: i % 2 === 0 ? -30 : 30 }}
-                whileInView={{ opacity: 1, x: 0 }}
+                initial={{ opacity: 0, y: 30 }}
+                whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.15, duration: 0.6 }}
                 className="glass-card p-6 flex items-center gap-4"
@@ -287,7 +287,7 @@ const RoleIntroPage = ({ pendingRole }: { pendingRole: UserRole }) => {
               className="btn-premium inline-flex items-center gap-3"
             >
               {t("intro.cta.button")}
-              <ArrowRight className="w-5 h-5" />
+              <ArrowRight className="w-5 h-5 rtl:rotate-180" />
             </motion.button>
           </motion.div>
         </div>

@@ -3,11 +3,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AlertTriangle, Download, Loader2, Paperclip, Plus, Search, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import DataState, { Badge, Pager, inputClass, statusVariant } from "@/components/common/DataState";
+import DataState, { Badge, Pager, inputClass } from "@/components/common/DataState";
+import { statusVariant } from "@/lib/status";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage, TranslationKey } from "@/contexts/LanguageContext";
 import { api, errorMessage, qs } from "@/lib/api";
 import { formatBytes, formatDateTime, timeAgo } from "@/lib/format";
+import { allowedTypes } from "@/lib/reportTypes";
 import {
   PRIORITIES, REPORT_STATUSES, REPORT_TYPES,
   type AttachmentDto, type ContactDto, type PagedResult, type Priority, type ReportDetailDto, type ReportDto, type ReportStatus,
@@ -18,15 +20,6 @@ const typeKey = (x: ReportType) => `reportType.${x}` as TranslationKey;
 const statusKey = (x: ReportStatus) => `reportStatus.${x}` as TranslationKey;
 const prioKey = (x: Priority) => `priority.${x}` as TranslationKey;
 
-/** Report types each role may submit (mirrors the server rules). */
-export function allowedTypes(role: string | undefined): ReportType[] {
-  switch (role) {
-    case "worker": return ["EmployeeRequest", "Incident", "Operational"];
-    case "bus-driver": return ["BusMaintenance", "VehicleBreakdown", "Accident", "Incident", "Operational"];
-    case "truck-driver": return ["TruckMaintenance", "VehicleBreakdown", "Accident", "Incident", "Operational"];
-    default: return REPORT_TYPES;
-  }
-}
 
 const nextStatuses: Record<ReportStatus, ReportStatus[]> = {
   Open: ["UnderReview", "Assigned", "InProgress", "Resolved", "Rejected"],
@@ -267,7 +260,7 @@ const ReportDetail = ({ id, onClose }: { id: number; onClose: () => void }) => {
 
               <div>
                 <p className="text-xs uppercase tracking-wider text-muted-foreground mb-2">{t("reports.history")}</p>
-                <ol className="space-y-2 border-l border-border pl-4">
+                <ol className="space-y-2 border-s border-border ps-4">
                   {q.data.history.map((h) => (
                     <li key={h.id} className="text-xs">
                       <span className="font-medium">{h.changedByName}</span> · {h.action}
@@ -324,8 +317,8 @@ export const ReportsPanel = ({ title = "admin.reports", allowCreate = true }: { 
             {PRIORITIES.map((s) => <option key={s} value={s}>{t(prioKey(s))}</option>)}
           </select>
           <div className="relative">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <input className="bg-secondary/50 border border-border rounded-lg pl-9 pr-3 py-2 text-xs w-40" placeholder={t("common.search")} value={search} onChange={(e) => setSearch(e.target.value)} />
+            <Search className="w-4 h-4 absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <input className="bg-secondary/50 border border-border rounded-lg ps-9 pe-3 py-2 text-xs w-40" placeholder={t("common.search")} value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
           {allowCreate && (
             <button onClick={() => setCreating(true)} className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium">
@@ -337,7 +330,7 @@ export const ReportsPanel = ({ title = "admin.reports", allowCreate = true }: { 
       <DataState isLoading={q.isLoading} error={q.error} isEmpty={q.data?.items.length === 0} onRetry={() => q.refetch()}>
         <div className="space-y-3">
           {q.data?.items.map((r) => (
-            <button key={r.id} onClick={() => setOpenId(r.id)} className="w-full flex items-center justify-between p-4 rounded-lg bg-secondary/50 hover:bg-secondary text-left gap-3">
+            <button key={r.id} onClick={() => setOpenId(r.id)} className="w-full flex items-center justify-between p-4 rounded-lg bg-secondary/50 hover:bg-secondary text-start gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <AlertTriangle className={`w-4 h-4 shrink-0 ${r.priority === "Critical" || r.priority === "High" ? "text-destructive" : r.priority === "Medium" ? "text-warning" : "text-muted-foreground"}`} />
                 <div className="min-w-0">
@@ -387,7 +380,7 @@ export const ReportStats = () => {
                 <div key={k} className="flex items-center gap-3 text-xs">
                   <span className="w-36 shrink-0">{t(typeKey(k as ReportType))}</span>
                   <div className="flex-1 h-2 rounded bg-secondary overflow-hidden"><div className="h-full bg-primary" style={{ width: `${(v / Math.max(1, q.data!.total)) * 100}%` }} /></div>
-                  <span className="w-6 text-right">{v}</span>
+                  <span className="w-6 text-end">{v}</span>
                 </div>
               ))}
             </div>

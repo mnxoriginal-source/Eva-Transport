@@ -5,12 +5,14 @@ import LiveMap from "@/components/LiveMap";
 import QuickMessage from "@/components/QuickMessage";
 import ActivityFeed from "@/components/ActivityFeed";
 import MessagesPanel from "@/components/MessagesPanel";
-import DataState, { Badge, statusVariant } from "@/components/common/DataState";
+import DataState, { Badge } from "@/components/common/DataState";
+import { statusVariant } from "@/lib/status";
 import { ReportForm, ReportsPanel } from "@/components/reports/Reports";
 import { Bus, Clock, MapPin, Bell } from "lucide-react";
 import { useLanguage, TranslationKey } from "@/contexts/LanguageContext";
 import { api } from "@/lib/api";
 import { formatDateTime, formatTime, timeAgo } from "@/lib/format";
+import { pickupStatusKey } from "@/lib/labels";
 import type { EmployeeDashboardDto } from "@/lib/types";
 
 const WorkerDashboard = () => {
@@ -22,7 +24,7 @@ const WorkerDashboard = () => {
   return (
     <DashboardLayout>
       {(tab) => {
-        if (tab === "map") return <LiveMap height="h-[calc(100vh-10rem)]" showTrucks={false} />;
+        if (tab === "map") return <LiveMap height="h-[calc(100vh-10rem)]" showTrucks={false} followVehicle={next ? { type: "Bus", id: next.trip.busId } : null} followLabel="map.followMyBus" />;
         if (tab === "messages") return <MessagesPanel />;
         if (tab === "notifications") return <ActivityFeed full />;
         if (tab === "report") return (
@@ -44,7 +46,7 @@ const WorkerDashboard = () => {
               </div>
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-2 space-y-6">
-                  <LiveMap showTrucks={false} />
+                  <LiveMap showTrucks={false} followVehicle={next ? { type: "Bus", id: next.trip.busId } : null} followLabel="map.followMyBus" />
                   <div className="glass-card p-5 space-y-3">
                     <h3 className="font-display font-semibold">{t("trips.current")}</h3>
                     {!next ? <p className="text-sm text-muted-foreground">{t("dash.noTrip")}</p> : (
@@ -52,7 +54,7 @@ const WorkerDashboard = () => {
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-medium">#{next.trip.id} {next.trip.routeName ?? ""}</span>
                           <Badge variant={statusVariant(next.trip.status)}>{t(`tripStatus.${next.trip.status}` as TranslationKey)}</Badge>
-                          <Badge variant={statusVariant(next.pickupStatus)}>{t("dash.yourStatus")}: {next.pickupStatus}</Badge>
+                          <Badge variant={statusVariant(next.pickupStatus)}>{t("dash.yourStatus")}: {t(pickupStatusKey[next.pickupStatus])}</Badge>
                         </div>
                         <p className="text-muted-foreground">{formatDateTime(next.trip.startTime, language)} · {next.trip.start?.name ?? "—"} → {next.trip.destination?.name ?? "—"}</p>
                         <p data-testid="next-trip-bus">{t("field.bus")}: <span className="font-medium">{next.trip.busPlateNumber}</span></p>

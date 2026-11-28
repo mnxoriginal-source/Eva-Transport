@@ -51,7 +51,7 @@ const FeaturePage = () => {
       <header className="relative z-20 flex items-center justify-between px-6 lg:px-12 py-6">
         <div className="flex items-center gap-4">
           <button onClick={back} className="text-muted-foreground hover:text-foreground transition-colors" aria-label={t("feature.back")} title={t("feature.back")}>
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft className="w-5 h-5 rtl:rotate-180" />
           </button>
           <img src={evaLogo} alt="EVA Transport" className="h-10 w-auto rounded-lg" />
           <span className="font-display font-bold text-sm hidden sm:block">{t("eva.transport")}</span>

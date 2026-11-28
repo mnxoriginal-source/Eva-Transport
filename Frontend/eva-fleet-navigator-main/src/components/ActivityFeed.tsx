@@ -7,7 +7,7 @@ import { api, qs } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import type { NotificationDto, PagedResult } from "@/lib/types";
 import DataState, { Pager } from "@/components/common/DataState";
-import { notificationVisual, useMarkRead } from "./NotificationDropdown";
+import { notificationVisual, useMarkRead } from "./notifications";
 
 /**
  * Recent activity = the signed-in user's latest notifications from the API.

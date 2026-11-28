@@ -109,7 +109,7 @@ const Thread = ({ conversation }: { conversation: ConversationDto }) => {
             const mine = m.senderUserId === user?.id;
             return (
               <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-                <div className={`max-w-[75%] rounded-2xl px-3 py-2 text-sm ${mine ? "bg-primary text-primary-foreground rounded-br-sm" : "bg-secondary rounded-bl-sm"}`}>
+                <div className={`max-w-[75%] rounded-2xl px-3 py-2 text-sm ${mine ? "bg-primary text-primary-foreground rounded-ee-sm" : "bg-secondary rounded-es-sm"}`}>
                   {!mine && conversation.isGroup && <p className="text-[11px] font-semibold opacity-80">{m.senderName}</p>}
                   <p className="whitespace-pre-wrap break-words">{m.content}</p>
                   <p className={`text-[10px] mt-0.5 flex items-center gap-1 justify-end ${mine ? "opacity-80" : "text-muted-foreground"}`}>
@@ -154,7 +154,7 @@ const MessagesPanel = ({ initialConversationId }: { initialConversationId?: numb
 
   return (
     <div className="glass-card overflow-hidden grid grid-cols-1 md:grid-cols-[280px_1fr] h-[calc(100vh-12rem)] min-h-[420px]">
-      <div className={`border-r border-border flex flex-col min-h-0 ${active ? "hidden md:flex" : "flex"}`}>
+      <div className={`border-e border-border flex flex-col min-h-0 ${active ? "hidden md:flex" : "flex"}`}>
         <div className="px-4 py-3 border-b border-border flex items-center justify-between">
           <h3 className="font-display font-semibold">{t("chat.title")}</h3>
           <NewConversation onCreated={(c) => { qc.invalidateQueries({ queryKey: ["conversations"] }); setActiveId(c.id); }} />
@@ -162,7 +162,7 @@ const MessagesPanel = ({ initialConversationId }: { initialConversationId?: numb
         <div className="flex-1 overflow-y-auto">
           <DataState isLoading={conversations.isLoading} error={conversations.error} isEmpty={conversations.data?.length === 0} emptyText={t("chat.noConversations")} onRetry={() => conversations.refetch()}>
             {conversations.data?.map((c) => (
-              <button key={c.id} onClick={() => setActiveId(c.id)} className={`w-full text-left px-4 py-3 border-b border-border/40 hover:bg-secondary/50 ${c.id === activeId ? "bg-primary/5" : ""}`}>
+              <button key={c.id} onClick={() => setActiveId(c.id)} className={`w-full text-start px-4 py-3 border-b border-border/40 hover:bg-secondary/50 ${c.id === activeId ? "bg-primary/5" : ""}`}>
                 <div className="flex items-center justify-between gap-2">
                   <p className={`text-sm truncate ${c.unreadCount ? "font-semibold" : ""}`}>{convTitle(c, user?.id)}</p>
                   {c.unreadCount > 0 && <span className="min-w-5 h-5 px-1.5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">{c.unreadCount}</span>}
@@ -177,7 +177,7 @@ const MessagesPanel = ({ initialConversationId }: { initialConversationId?: numb
       <div className={`min-h-0 ${active ? "flex flex-col" : "hidden md:flex md:flex-col"}`}>
         {active ? (
           <>
-            <button onClick={() => setActiveId(null)} className="md:hidden text-xs text-primary px-4 pt-2 text-left">{t("feature.back")}</button>
+            <button onClick={() => setActiveId(null)} className="md:hidden text-xs text-primary px-4 pt-2 text-start">{t("feature.back")}</button>
             <Thread key={active.id} conversation={active} />
           </>
         ) : (

@@ -56,8 +56,8 @@ const ChangePasswordPage = () => {
         <div>
           <label htmlFor="cp-current" className="block text-xs tracking-[0.12em] uppercase text-muted-foreground mb-1.5">{t("auth.firstLogin.current")}</label>
           <div className="relative">
-            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <input id="cp-current" type="password" autoComplete="current-password" className={`${inputClass} pl-9`} value={current} onChange={(e) => setCurrent(e.target.value)} />
+            <Lock className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <input id="cp-current" type="password" autoComplete="current-password" className={`${inputClass} ps-9`} value={current} onChange={(e) => setCurrent(e.target.value)} />
           </div>
         </div>
         <div>

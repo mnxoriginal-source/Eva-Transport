@@ -96,7 +96,7 @@ const LoginPage = () => {
           transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
         />
 
-        <div className="absolute top-8 left-8 z-10">
+        <div className="absolute top-8 start-8 z-10">
           <motion.img
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -123,7 +123,7 @@ const LoginPage = () => {
           </motion.div>
         </div>
 
-        <div className="absolute bottom-8 left-12 z-10">
+        <div className="absolute bottom-8 start-12 z-10">
           <p className="text-xs text-muted-foreground tracking-widest uppercase">
             {t("login.visual.footer")}
           </p>
@@ -133,7 +133,7 @@ const LoginPage = () => {
       {/* ── Right side - Form ── */}
       <div className="w-full lg:w-1/2 flex items-center justify-center p-5 sm:p-8 lg:p-16 relative z-10">
         {/* Top controls */}
-        <div className="absolute top-5 right-5 z-20 flex items-center gap-2">
+        <div className="absolute top-5 end-5 z-20 flex items-center gap-2">
           <LanguageSwitcher />
           <ThemeToggle />
         </div>
@@ -225,7 +225,7 @@ const LoginPage = () => {
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => navigate(user.mustChangePassword ? "/change-password" : roleHome[user.role])}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:opacity-90">
-                  {t("auth.continueDashboard")} <ArrowRight className="w-3.5 h-3.5" />
+                  {t("auth.continueDashboard")} <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" />
                 </button>
                 <button type="button" onClick={() => setConfirmSignOut(true)}
                   className="px-4 py-2 rounded-lg border border-border text-xs font-medium hover:bg-secondary">
@@ -253,7 +253,7 @@ const LoginPage = () => {
               <div>
                 <label htmlFor="login-email" className="block text-xs tracking-[0.15em] uppercase text-muted-foreground mb-3">{t("login.email")}</label>
                 <div className="relative group">
-                  <Mail className="absolute left-0 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                  <Mail className="absolute start-0 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                   <input
                     id="login-email"
                     type="email"
@@ -261,7 +261,7 @@ const LoginPage = () => {
                     placeholder={t("login.email.placeholder")}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-transparent border-b border-border pl-7 pb-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:border-primary transition-all duration-300 input-glow"
+                    className="w-full bg-transparent border-b border-border ps-7 pb-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:border-primary transition-all duration-300 input-glow"
                   />
                 </div>
               </div>
@@ -269,7 +269,7 @@ const LoginPage = () => {
               <div>
                   <label htmlFor="login-password" className="block text-xs tracking-[0.15em] uppercase text-muted-foreground mb-3">{t("login.password")}</label>
                   <div className="relative group">
-                    <Lock className="absolute left-0 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                    <Lock className="absolute start-0 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                     <input
                       id="login-password"
                       type={showPassword ? "text" : "password"}
@@ -277,13 +277,13 @@ const LoginPage = () => {
                       placeholder="••••••••••"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="w-full bg-transparent border-b border-border pl-7 pr-8 pb-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:border-primary transition-all duration-300 input-glow"
+                      className="w-full bg-transparent border-b border-border ps-7 pe-8 pb-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:border-primary transition-all duration-300 input-glow"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
                       aria-label={showPassword ? "Hide password" : "Show password"}
-                      className="absolute right-0 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors"
+                      className="absolute end-0 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors"
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -310,7 +310,7 @@ const LoginPage = () => {
               </AnimatePresence>
 
               {/* No self-service reset: the administrator sets passwords (email is not configured). */}
-              <p className="text-xs text-muted-foreground text-right" data-testid="ask-admin">{t("auth.askAdmin")}</p>
+              <p className="text-xs text-muted-foreground text-end" data-testid="ask-admin">{t("auth.askAdmin")}</p>
 
               <motion.button
                 type="submit"
@@ -324,7 +324,7 @@ const LoginPage = () => {
                 ) : (
                   <>
                     {t("login.submit.signin")}
-                    <ArrowRight className="w-4 h-4" />
+                    <ArrowRight className="w-4 h-4 rtl:rotate-180" />
                   </>
                 )}
               </motion.button>

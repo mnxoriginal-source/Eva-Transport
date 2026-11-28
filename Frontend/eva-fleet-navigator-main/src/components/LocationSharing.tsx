@@ -1,11 +1,43 @@
 import { useEffect, useRef, useState } from "react";
-import { MapPin, Satellite, SatelliteDish } from "lucide-react";
+import { AlertTriangle, MapPin, Satellite, SatelliteDish, Sun } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { api, errorMessage } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import type { VehicleDto, VehicleLocationDto } from "@/lib/types";
 
 const MIN_INTERVAL_MS = 10_000;
+
+type WakeLockState = "off" | "on" | "unsupported" | "failed";
+interface WakeLockSentinelLike { release: () => Promise<void>; addEventListener: (t: "release", h: () => void) => void }
+
+/**
+ * Keeps the screen on while sharing (Screen Wake Lock API). The browser releases the lock whenever the page is
+ * hidden, so it is requested again when the driver comes back to the page.
+ */
+const useWakeLock = (active: boolean): WakeLockState => {
+  const [state, setState] = useState<WakeLockState>("off");
+  useEffect(() => {
+    if (!active) { setState("off"); return; }
+    const wl = (navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<WakeLockSentinelLike> } }).wakeLock;
+    if (!wl) { setState("unsupported"); return; }
+    let sentinel: WakeLockSentinelLike | null = null;
+    let cancelled = false;
+    const request = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        sentinel = await wl.request("screen");
+        if (cancelled) { void sentinel.release(); return; }
+        setState("on");
+        sentinel.addEventListener("release", () => { if (!cancelled) setState("off"); });
+      } catch { if (!cancelled) setState("failed"); }
+    };
+    void request();
+    const onVisible = () => { if (document.visibilityState === "visible") void request(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { cancelled = true; document.removeEventListener("visibilitychange", onVisible); void sentinel?.release(); };
+  }, [active]);
+  return state;
+};
 const storageKey = (type: string, id: number) => `eva-gps-sharing:${type}:${id}`;
 
 /**
@@ -19,6 +51,7 @@ const LocationSharing = ({ vehicles }: { vehicles: VehicleDto[] }) => {
   const [error, setError] = useState("");
   const [last, setLast] = useState<VehicleLocationDto | null>(null);
   const watchId = useRef<number | null>(null);
+  const wakeLock = useWakeLock(sharing);
   const lastSent = useRef(0);
 
   const [type, idStr] = vehicleKey.split(":");
@@ -96,6 +129,12 @@ const LocationSharing = ({ vehicles }: { vehicles: VehicleDto[] }) => {
         className={`w-full flex items-center justify-center gap-2 p-3 rounded-lg border text-sm font-medium transition-all ${sharing ? "bg-success/10 text-success border-success/30" : "bg-primary/10 text-primary border-primary/20"}`}>
         <MapPin className={`w-4 h-4 ${sharing ? "animate-pulse" : ""}`} /> {sharing ? `${t("gps.sharing")} · ${t("gps.stop")}` : t("gps.start")}
       </button>
+      {sharing && (
+        <div className="rounded-lg border border-warning/40 bg-warning/10 p-2.5 text-xs space-y-1" role="status" data-testid="gps-keep-open">
+          <p className="font-semibold flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5 text-warning" /> {t("gps.keepOpen")}</p>
+          <p className="flex items-center gap-1.5 text-muted-foreground"><Sun className="w-3.5 h-3.5" /> {t(wakeLock === "on" ? "gps.screenOn" : wakeLock === "off" ? "gps.screenOff" : "gps.screenUnsupported")}</p>
+        </div>
+      )}
       {last && <p className="text-xs text-muted-foreground">{t("gps.lastSent")}: {timeAgo(last.recordedAt, language)} ({last.latitude.toFixed(5)}, {last.longitude.toFixed(5)})</p>}
       {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
     </div>

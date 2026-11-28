@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import { AlertCircle, Inbox, Loader2, RefreshCw } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { tone } from "@/lib/status";
 import { errorMessage } from "@/lib/api";
 
 interface Props {
@@ -63,46 +64,10 @@ export const Pager = ({ page, totalPages, onPage }: { page: number; totalPages: 
   );
 };
 
-const tone: Record<string, string> = {
-  success: "bg-success/10 text-success",
-  warning: "bg-warning/10 text-warning",
-  danger: "bg-destructive/10 text-destructive",
-  primary: "bg-primary/10 text-primary",
-  muted: "bg-muted text-muted-foreground",
-};
-
 export const Badge = ({ children, variant = "muted" }: { children: ReactNode; variant?: keyof typeof tone }) => (
   <span className={`inline-flex items-center text-xs px-3 py-1 rounded-full font-medium whitespace-nowrap ${tone[variant]}`}>{children}</span>
 );
 
-export const statusVariant = (s: string | null | undefined): keyof typeof tone => {
-  switch (s) {
-    case "Completed":
-    case "Resolved":
-    case "Closed":
-    case "PickedUp":
-    case "DroppedOff":
-      return "success";
-    case "Delayed":
-    case "High":
-    case "UnderReview":
-    case "Pending":
-      return "warning";
-    case "Cancelled":
-    case "Rejected":
-    case "Critical":
-    case "Absent":
-      return "danger";
-    case "InProgress":
-    case "Assigned":
-    case "Open":
-    case "Scheduled":
-    case "Waiting":
-      return "primary";
-    default:
-      return "muted";
-  }
-};
 
 export const inputClass =
   "w-full bg-secondary/50 border border-border rounded-xl px-4 py-2.5 text-sm text-foreground focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 transition-all disabled:opacity-60";
