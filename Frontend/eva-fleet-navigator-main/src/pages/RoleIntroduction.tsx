@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { motion, useScroll, useTransform, useInView } from "framer-motion";
 import { Bell, Bus, Truck, Users, CheckCircle, ArrowRight } from "lucide-react";
 import { featurePath, featuresOf, isPublicRole } from "@/features/registry";
+import { LazyArrivalDemo } from "@/demo/LazyDemos";
 import evaLogo from "@/assets/eva-logo.png";
 import ParticleField from "@/components/ParticleField";
 import FloatingShapes from "@/components/FloatingShapes";
@@ -326,7 +327,8 @@ const RoleIntroPage = ({ pendingRole }: { pendingRole: UserRole }) => {
             <p className="text-muted-foreground max-w-lg mx-auto">{t(content.demoDescKey)}</p>
           </div>
 
-          <MapVisualization role={pendingRole} />
+          {/* Part 2: real-map demo for the worker; the driver previews follow */}
+          {pendingRole === "worker" ? <LazyArrivalDemo /> : <MapVisualization role={pendingRole} />}
         </div>
       </Section>
 

@@ -389,3 +389,25 @@
 .dark .eva-map-tiles {
   filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9) saturate(0.6);
 }
+
+/* ── Public map demos ── */
+@keyframes eva-stop-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(255, 197, 40, 0.75); }
+  70% { box-shadow: 0 0 0 12px rgba(255, 197, 40, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 197, 40, 0); }
+}
+.eva-stop { border-radius: 9999px; border: 2px solid #040707; }
+.eva-stop-passed { background: #8a8f98; }
+.eva-stop-later { background: #ffffff; }
+.eva-stop-next { background: #ffc528; animation: eva-stop-pulse 1.6s ease-out infinite; }
+.eva-stop-done { background: #22c55e; }
+.eva-accuracy { animation: eva-accuracy-pulse 2s ease-in-out infinite; }
+@keyframes eva-accuracy-pulse { 50% { fill-opacity: 0.08; stroke-opacity: 0.25; } }
+.eva-demo-label {
+  background: hsl(var(--card)); color: hsl(var(--foreground)); border: 1px solid hsl(var(--border));
+  border-radius: 6px; padding: 1px 6px; font-size: 11px; font-weight: 600; box-shadow: none;
+}
+.eva-demo-label::before { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .eva-stop-next, .eva-accuracy { animation: none; }
+}

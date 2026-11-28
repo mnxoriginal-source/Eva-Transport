@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { ArrowLeft, Bell, CheckCircle } from "lucide-react";
 import { useLanguage, TranslationKey } from "@/contexts/LanguageContext";
 import { DemoId, findFeature } from "@/features/registry";
+import { LazyArrivalDemo } from "@/demo/LazyDemos";
 import evaLogo from "@/assets/eva-logo.png";
 import ParticleField from "@/components/ParticleField";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -265,7 +266,9 @@ const FeaturePage = () => {
           data-demo={feature.demo}
           data-testid="feature-demo"
         >
-          {demoMap[placeholderFor[feature.demo]]}
+          {feature.demo === "arrival" || feature.demo === "arrival-countdown" ? <LazyArrivalDemo />
+            : feature.demo === "arrival-timeline" ? <LazyArrivalDemo showTimeline />
+            : demoMap[placeholderFor[feature.demo]]}
         </motion.div>
       </section>
 

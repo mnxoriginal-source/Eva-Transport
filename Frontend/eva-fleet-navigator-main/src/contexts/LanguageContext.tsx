@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, ReactNode, useCallback } from "react";
 import { extraTranslations } from "@/i18n/extra";
 import { featureTranslations } from "@/i18n/features";
+import { demoTranslations } from "@/i18n/demo";
 
 export type Language = "en" | "ar";
 
@@ -189,7 +190,7 @@ const baseTranslations = {
 
   // Role intro demo titles
   "role.worker.demo": { en: "Watch Your Bus Arrive", ar: "شاهد حافلتك تصل" },
-  "role.worker.demoDesc": { en: "The live map shows buses moving in real-time along their routes. Workers at each stop see arrival countdowns and can interact with drivers.", ar: "تُظهر الخريطة الحية الحافلات وهي تتحرك على مساراتها. يرى العمال في كل محطة العد التنازلي للوصول." },
+  "role.worker.demoDesc": { en: "A bus drives along real Nasr City streets towards your stop. Watch it on the map with its speed, the countdown to your stop and a notification when it is close. Simulated data.", ar: "حافلة تسير في شوارع حقيقية بمدينة نصر نحو محطتك. تابعها على الخريطة مع سرعتها والعد التنازلي لوصولها إلى محطتك وإشعار عند اقترابها. بيانات محاكاة." },
   "role.bus.demo": { en: "Your Route, Your Dashboard", ar: "مسارك، لوحتك" },
   "role.bus.demoDesc": { en: "Watch as worker markers appear along your route. Status updates flow in real-time, and your schedule adapts dynamically to conditions.", ar: "شاهد علامات العمال على مسارك. تتدفق التحديثات مباشرة ويتكيف جدولك ديناميكياً." },
   "role.truck.demo": { en: "Track Every Delivery", ar: "تتبع كل توصيلة" },
@@ -346,7 +347,7 @@ const baseTranslations = {
   "feature.demo": { en: "Interactive Demo", ar: "عرض تفاعلي" },
 } as const;
 
-const translations = { ...baseTranslations, ...extraTranslations, ...featureTranslations };
+const translations = { ...baseTranslations, ...extraTranslations, ...featureTranslations, ...demoTranslations };
 
 export type TranslationKey = keyof typeof translations;
 
