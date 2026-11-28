@@ -3,12 +3,13 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useNavigate } from "react-router-dom";
 import { motion, useInView } from "framer-motion";
 import { useRef, useState } from "react";
-import { Bus, Truck, User, ArrowRight, MapPin, Bell, BarChart3, Route, Zap, ChevronDown } from "lucide-react";
+import { Bus, Truck, User, ArrowRight, Zap, ChevronDown } from "lucide-react";
 import evaLogo from "@/assets/eva-logo.png";
 import ParticleField from "@/components/ParticleField";
 import FloatingShapes from "@/components/FloatingShapes";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import ThemeToggle from "@/components/ThemeToggle";
+import { LANDING_FEATURES, featurePath } from "@/features/registry";
 
 /* ── Scroll-reveal section ── */
 const RevealSection = ({ children, className = "", delay = 0 }: { children: React.ReactNode; className?: string; delay?: number }) => {
@@ -50,12 +51,6 @@ const TiltCard = ({ children, className = "" }: { children: React.ReactNode; cla
   );
 };
 
-const featureRouteMap: Record<string, string> = {
-  "feature.tracking": "tracking",
-  "feature.routing": "routing",
-  "feature.analytics": "analytics",
-  "feature.alerts": "alerts",
-};
 
 const Landing = () => {
   const { setPendingRole } = useAuth();
@@ -65,7 +60,7 @@ const Landing = () => {
   const handleRoleSelect = (role: UserRole) => {
     setPendingRole(role);
     window.scrollTo(0, 0);
-    navigate("/intro");
+    navigate(`/intro/${role}`);
   };
 
   const roles: { role: UserRole; labelKey: "role.worker" | "role.bus" | "role.truck"; descKey: "role.worker.desc" | "role.bus.desc" | "role.truck.desc"; icon: React.ElementType; gradient: string }[] = [
@@ -74,12 +69,7 @@ const Landing = () => {
     { role: "truck-driver", labelKey: "role.truck", descKey: "role.truck.desc", icon: Truck, gradient: "from-primary/20 to-primary/5" },
   ];
 
-  const features = [
-    { icon: MapPin, labelKey: "feature.tracking" as const, descKey: "feature.tracking.desc" as const },
-    { icon: Route, labelKey: "feature.routing" as const, descKey: "feature.routing.desc" as const },
-    { icon: BarChart3, labelKey: "feature.analytics" as const, descKey: "feature.analytics.desc" as const },
-    { icon: Bell, labelKey: "feature.alerts" as const, descKey: "feature.alerts.desc" as const },
-  ];
+  const features = LANDING_FEATURES;
 
   const stats = [
     { value: "99.9%", labelKey: "stat.uptime" as const },
@@ -242,9 +232,11 @@ const Landing = () => {
               transition={{ delay: i * 0.12, duration: 0.6 }}
             >
               <TiltCard className="h-full">
-                <div
-                  className="glass-card-premium p-8 h-full group cursor-pointer transition-all duration-500"
-                  onClick={() => navigate(`/feature/${featureRouteMap[f.labelKey]}`)}
+                <button
+                  type="button"
+                  data-feature={f.slug}
+                  className="glass-card-premium p-8 h-full w-full text-start group cursor-pointer transition-all duration-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  onClick={() => navigate(featurePath(f))}
                 >
                   <div className="flex items-start gap-5">
                     <motion.div
@@ -256,14 +248,14 @@ const Landing = () => {
                       <f.icon className="w-7 h-7 text-primary" />
                     </motion.div>
                     <div>
-                      <h3 className="font-display font-semibold text-lg mb-2 group-hover:text-primary transition-colors duration-300">{t(f.labelKey)}</h3>
+                      <h3 className="font-display font-semibold text-lg mb-2 group-hover:text-primary transition-colors duration-300">{t(f.titleKey)}</h3>
                       <p className="text-sm text-muted-foreground leading-relaxed">{t(f.descKey)}</p>
                       <span className="inline-flex items-center gap-1 text-xs text-primary mt-3 opacity-0 group-hover:opacity-100 transition-opacity">
                         {t("feature.learnmore")} <ArrowRight className="w-3 h-3" />
                       </span>
                     </div>
                   </div>
-                </div>
+                </button>
               </TiltCard>
             </motion.div>
           ))}

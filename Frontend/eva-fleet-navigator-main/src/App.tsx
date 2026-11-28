@@ -69,7 +69,8 @@ export const AppRoutes = () => (
   <Suspense fallback={<PageLoader />}>
     <Routes>
       <Route path="/" element={<Index />} />
-      <Route path="/intro" element={<RoleIntroduction />} />
+      <Route path="/intro" element={<Navigate to="/" replace />} />
+      <Route path="/intro/:role" element={<RoleIntroduction />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/change-password" element={<ChangePasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
@@ -81,6 +82,7 @@ export const AppRoutes = () => (
       <Route path="/admin" element={<ProtectedRoute allowedRoles={["admin"]}><AdminDashboard /></ProtectedRoute>} />
       <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
       <Route path="/feature/:id" element={<FeaturePage />} />
+      <Route path="/feature/:role/:featureId" element={<FeaturePage />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   </Suspense>

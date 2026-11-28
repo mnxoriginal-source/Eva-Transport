@@ -1,63 +1,13 @@
+import { useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowLeft, MapPin, Route, BarChart3, Bell, Zap, Shield, Navigation, Truck } from "lucide-react";
+import { ArrowLeft, Bell, CheckCircle } from "lucide-react";
 import { useLanguage, TranslationKey } from "@/contexts/LanguageContext";
+import { DemoId, findFeature } from "@/features/registry";
 import evaLogo from "@/assets/eva-logo.png";
 import ParticleField from "@/components/ParticleField";
 import ThemeToggle from "@/components/ThemeToggle";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
-
-const featureData: Record<string, { icon: React.ElementType; titleKey: TranslationKey; descKey: TranslationKey; color: string; demo: string }> = {
-  tracking: {
-    icon: MapPin,
-    titleKey: "feature.tracking",
-    descKey: "feature.tracking.desc",
-    color: "from-primary/20 to-primary/5",
-    demo: "map",
-  },
-  routing: {
-    icon: Route,
-    titleKey: "feature.routing",
-    descKey: "feature.routing.desc",
-    color: "from-success/20 to-success/5",
-    demo: "route",
-  },
-  analytics: {
-    icon: BarChart3,
-    titleKey: "feature.analytics",
-    descKey: "feature.analytics.desc",
-    color: "from-warning/20 to-warning/5",
-    demo: "chart",
-  },
-  alerts: {
-    icon: Bell,
-    titleKey: "feature.alerts",
-    descKey: "feature.alerts.desc",
-    color: "from-destructive/20 to-destructive/5",
-    demo: "alerts",
-  },
-  "live-tracking": {
-    icon: MapPin,
-    titleKey: "role.worker.f1",
-    descKey: "role.worker.f1.desc",
-    color: "from-primary/20 to-primary/5",
-    demo: "map",
-  },
-  "smart-routing": {
-    icon: Navigation,
-    titleKey: "role.bus.f2",
-    descKey: "role.bus.f2.desc",
-    color: "from-success/20 to-success/5",
-    demo: "route",
-  },
-  "driver-notifications": {
-    icon: Bell,
-    titleKey: "role.worker.f5",
-    descKey: "role.worker.f5.desc",
-    color: "from-warning/20 to-warning/5",
-    demo: "alerts",
-  },
-};
 
 /* ── Interactive Demo Components ── */
 const MapDemo = () => (
@@ -189,17 +139,41 @@ const RouteDemo = () => (
   </div>
 );
 
+/**
+ * Until the real demos exist (Part 2), each demo id uses the closest of the existing previews.
+ * `data-demo` on the wrapper records which demo the feature asks for.
+ */
+const placeholderFor: Record<DemoId, "map" | "route" | "chart" | "alerts"> = {
+  arrival: "map", "arrival-countdown": "map", "arrival-timeline": "alerts", "quick-message": "alerts", "stop-request": "alerts", "report-flow": "alerts",
+  "pickup-run": "map", "pickup-schedule": "map", "planned-vs-actual": "route", "status-broadcast": "alerts", "quick-message-driver": "alerts", "follow-mode": "map",
+  "delivery-run": "route", "delivery-checkpoints": "route", "report-flow-truck": "alerts", "quick-message-truck": "alerts", "delivery-cargo": "route", "follow-mode-truck": "route",
+  "fleet-map": "map", "planned-route": "route", analytics: "chart", alerts: "alerts",
+};
+
+const roleLabel: Record<string, TranslationKey> = { worker: "role.worker", "bus-driver": "role.bus", "truck-driver": "role.truck" };
+
 const FeaturePage = () => {
-  const { id } = useParams<{ id: string }>();
+  const { role, featureId, id } = useParams<{ role?: string; featureId?: string; id?: string }>();
   const navigate = useNavigate();
   const { t } = useLanguage();
+  const feature = findFeature(role, featureId ?? id);
 
-  const feature = featureData[id || ""];
+  // Each feature page opens at the top (the intro page was scrolled down to the cards).
+  useEffect(() => { window.scrollTo({ top: 0, left: 0, behavior: "instant" }); }, [feature]);
+
+  // Go back inside the app when there is somewhere to go back to; otherwise (opened from a link) to the role's intro or home.
+  const back = () => {
+    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+    if (idx > 0) navigate(-1);
+    else navigate(feature?.role ? `/intro/${feature.role}` : "/");
+  };
+
   if (!feature) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="text-center">
-          <p className="text-2xl font-display font-bold mb-4">Feature not found</p>
+      <div className="min-h-screen flex items-center justify-center bg-background px-4">
+        <div className="text-center max-w-md">
+          <h1 className="text-2xl font-display font-bold mb-3">{t("feature.notFound")}</h1>
+          <p className="text-sm text-muted-foreground mb-6">{t("feature.notFoundDesc")}</p>
           <button onClick={() => navigate("/")} className="btn-premium">{t("notfound.back")}</button>
         </div>
       </div>
@@ -222,11 +196,11 @@ const FeaturePage = () => {
       {/* Header */}
       <header className="relative z-20 flex items-center justify-between px-6 lg:px-12 py-6">
         <div className="flex items-center gap-4">
-          <button onClick={() => navigate(-1)} className="text-muted-foreground hover:text-foreground transition-colors">
+          <button onClick={back} className="text-muted-foreground hover:text-foreground transition-colors" aria-label={t("feature.back")} title={t("feature.back")}>
             <ArrowLeft className="w-5 h-5" />
           </button>
           <img src={evaLogo} alt="EVA Transport" className="h-10 w-auto rounded-lg" />
-          <span className="font-display font-bold text-sm hidden sm:block">EVA Transport</span>
+          <span className="font-display font-bold text-sm hidden sm:block">{t("eva.transport")}</span>
         </div>
         <div className="flex items-center gap-3">
           <LanguageSwitcher />
@@ -246,6 +220,9 @@ const FeaturePage = () => {
           <Icon className="w-10 h-10 text-primary" />
         </motion.div>
 
+        {feature.role && (
+          <p className="text-xs tracking-[0.3em] uppercase text-primary mb-3">{t("feature.forRole")} {t(roleLabel[feature.role])}</p>
+        )}
         <motion.h1
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -259,10 +236,19 @@ const FeaturePage = () => {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.4 }}
-          className="text-lg text-muted-foreground max-w-xl mx-auto mb-12"
+          className="text-lg text-muted-foreground max-w-xl mx-auto mb-10"
         >
           {t(feature.descKey)}
         </motion.p>
+
+        <ul className="max-w-xl mx-auto space-y-3 text-start" aria-label={t("feature.whatYouGet")}>
+          {feature.bullets.map((b) => (
+            <li key={b} className="glass-card p-4 flex items-start gap-3">
+              <CheckCircle className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
+              <span className="text-sm">{t(b)}</span>
+            </li>
+          ))}
+        </ul>
       </section>
 
       {/* Interactive Demo */}
@@ -276,8 +262,10 @@ const FeaturePage = () => {
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.6 }}
+          data-demo={feature.demo}
+          data-testid="feature-demo"
         >
-          {demoMap[feature.demo]}
+          {demoMap[placeholderFor[feature.demo]]}
         </motion.div>
       </section>
 

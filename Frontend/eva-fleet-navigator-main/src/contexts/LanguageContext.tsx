@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, ReactNode, useCallback } from "react";
 import { extraTranslations } from "@/i18n/extra";
+import { featureTranslations } from "@/i18n/features";
 
 export type Language = "en" | "ar";
 
@@ -345,7 +346,7 @@ const baseTranslations = {
   "feature.demo": { en: "Interactive Demo", ar: "عرض تفاعلي" },
 } as const;
 
-const translations = { ...baseTranslations, ...extraTranslations };
+const translations = { ...baseTranslations, ...extraTranslations, ...featureTranslations };
 
 export type TranslationKey = keyof typeof translations;
 

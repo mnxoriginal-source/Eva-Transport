@@ -1,31 +1,15 @@
 import { useAuth, UserRole } from "@/contexts/AuthContext";
 import { useLanguage, TranslationKey } from "@/contexts/LanguageContext";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { useEffect, useRef } from "react";
 import { motion, useScroll, useTransform, useInView } from "framer-motion";
-import {
-  MapPin, Bell, MessageSquare, Route, Bus, Truck,
-  Navigation, Clock, AlertTriangle, Package, BarChart3,
-  Users, CheckCircle, ArrowRight, Zap, Eye, Send, Map
-} from "lucide-react";
+import { Bell, Bus, Truck, Users, CheckCircle, ArrowRight } from "lucide-react";
+import { featurePath, featuresOf, isPublicRole } from "@/features/registry";
 import evaLogo from "@/assets/eva-logo.png";
 import ParticleField from "@/components/ParticleField";
 import FloatingShapes from "@/components/FloatingShapes";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import ThemeToggle from "@/components/ThemeToggle";
-
-/* ── feature route mapping for intro features ── */
-const introFeatureRouteMap: Record<string, string> = {
-  "role.worker.f1": "live-tracking",
-  "role.worker.f2": "smart-routing",
-  "role.worker.f3": "driver-notifications",
-  "role.bus.f1": "live-tracking",
-  "role.bus.f2": "smart-routing",
-  "role.bus.f3": "driver-notifications",
-  "role.truck.f1": "smart-routing",
-  "role.truck.f2": "driver-notifications",
-  "role.truck.f3": "live-tracking",
-};
 
 /* ── role content with translation keys ── */
 interface RoleContent {
@@ -33,7 +17,6 @@ interface RoleContent {
   subtitleKey: TranslationKey;
   heroDescKey: TranslationKey;
   icon: React.ElementType;
-  features: { icon: React.ElementType; titleKey: TranslationKey; descKey: TranslationKey }[];
   demoTitleKey: TranslationKey;
   demoDescKey: TranslationKey;
   benefitKeys: TranslationKey[];
@@ -45,14 +28,6 @@ const roleContent: Record<UserRole, RoleContent> = {
     subtitleKey: "role.worker.subtitle",
     heroDescKey: "role.worker.heroDesc",
     icon: Users,
-    features: [
-      { icon: Map, titleKey: "role.worker.f1", descKey: "role.worker.f1.desc" },
-      { icon: Route, titleKey: "role.worker.f2", descKey: "role.worker.f2.desc" },
-      { icon: MessageSquare, titleKey: "role.worker.f3", descKey: "role.worker.f3.desc" },
-      { icon: MapPin, titleKey: "role.worker.f4", descKey: "role.worker.f4.desc" },
-      { icon: Bell, titleKey: "role.worker.f5", descKey: "role.worker.f5.desc" },
-      { icon: AlertTriangle, titleKey: "role.worker.f6", descKey: "role.worker.f6.desc" },
-    ],
     demoTitleKey: "role.worker.demo",
     demoDescKey: "role.worker.demoDesc",
     benefitKeys: ["role.worker.b1", "role.worker.b2", "role.worker.b3", "role.worker.b4"],
@@ -62,14 +37,6 @@ const roleContent: Record<UserRole, RoleContent> = {
     subtitleKey: "role.bus.subtitle",
     heroDescKey: "role.bus.heroDesc",
     icon: Bus,
-    features: [
-      { icon: Eye, titleKey: "role.bus.f1", descKey: "role.bus.f1.desc" },
-      { icon: Route, titleKey: "role.bus.f2", descKey: "role.bus.f2.desc" },
-      { icon: Clock, titleKey: "role.bus.f3", descKey: "role.bus.f3.desc" },
-      { icon: AlertTriangle, titleKey: "role.bus.f4", descKey: "role.bus.f4.desc" },
-      { icon: MessageSquare, titleKey: "role.bus.f5", descKey: "role.bus.f5.desc" },
-      { icon: Navigation, titleKey: "role.bus.f6", descKey: "role.bus.f6.desc" },
-    ],
     demoTitleKey: "role.bus.demo",
     demoDescKey: "role.bus.demoDesc",
     benefitKeys: ["role.bus.b1", "role.bus.b2", "role.bus.b3", "role.bus.b4"],
@@ -79,14 +46,6 @@ const roleContent: Record<UserRole, RoleContent> = {
     subtitleKey: "role.truck.subtitle",
     heroDescKey: "role.truck.heroDesc",
     icon: Truck,
-    features: [
-      { icon: Route, titleKey: "role.truck.f1", descKey: "role.truck.f1.desc" },
-      { icon: CheckCircle, titleKey: "role.truck.f2", descKey: "role.truck.f2.desc" },
-      { icon: AlertTriangle, titleKey: "role.truck.f3", descKey: "role.truck.f3.desc" },
-      { icon: MessageSquare, titleKey: "role.truck.f4", descKey: "role.truck.f4.desc" },
-      { icon: Package, titleKey: "role.truck.f5", descKey: "role.truck.f5.desc" },
-      { icon: Navigation, titleKey: "role.truck.f6", descKey: "role.truck.f6.desc" },
-    ],
     demoTitleKey: "role.truck.demo",
     demoDescKey: "role.truck.demoDesc",
     benefitKeys: ["role.truck.b1", "role.truck.b2", "role.truck.b3", "role.truck.b4"],
@@ -207,8 +166,14 @@ const MapVisualization = ({ role }: { role: UserRole }) => {
 };
 
 /* ── main page ── */
+/** /intro/:role – the role comes from the URL so a refresh keeps the page; unknown roles (e.g. admin) go home. */
 const RoleIntroduction = () => {
-  const { pendingRole } = useAuth();
+  const { role } = useParams<{ role: string }>();
+  return isPublicRole(role) ? <RoleIntroPage key={role} pendingRole={role} /> : <Navigate to="/" replace />;
+};
+
+const RoleIntroPage = ({ pendingRole }: { pendingRole: UserRole }) => {
+  const { setPendingRole } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -216,12 +181,12 @@ const RoleIntroduction = () => {
   const heroOpacity = useTransform(scrollYProgress, [0, 0.15], [1, 0]);
   const heroScale = useTransform(scrollYProgress, [0, 0.15], [1, 0.95]);
 
+  // Remember the role for the login page's "you chose" hint.
   useEffect(() => {
-    if (!pendingRole) navigate("/");
-    else window.scrollTo(0, 0);
-  }, [pendingRole, navigate]);
+    setPendingRole(pendingRole);
+    window.scrollTo(0, 0);
+  }, [pendingRole, setPendingRole]);
 
-  if (!pendingRole) return null;
   const content = roleContent[pendingRole];
   const Icon = content.icon;
 
@@ -321,19 +286,19 @@ const RoleIntroduction = () => {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {content.features.map((f, i) => (
-              <motion.div
-                key={i}
+            {featuresOf(pendingRole).map((f, i) => (
+              <motion.button
+                type="button"
+                key={f.slug}
+                data-feature={f.slug}
+                aria-describedby={`fd-${f.slug}`}
                 initial={{ opacity: 0, y: 40 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: "-40px" }}
                 transition={{ delay: i * 0.1, duration: 0.6 }}
                 whileHover={{ y: -6, transition: { duration: 0.2 } }}
-                onClick={() => {
-                  const route = introFeatureRouteMap[f.titleKey as string];
-                  if (route) navigate(`/feature/${route}`);
-                }}
-                className="glass-card-premium p-6 group cursor-pointer transition-all duration-500"
+                onClick={() => navigate(featurePath(f))}
+                className="glass-card-premium p-6 group cursor-pointer transition-all duration-500 text-start w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <div
                   className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center mb-4 group-hover:bg-primary/20 transition-colors"
@@ -342,8 +307,11 @@ const RoleIntroduction = () => {
                   <f.icon className="w-6 h-6 text-primary" />
                 </div>
                 <h3 className="font-display font-semibold text-lg mb-2">{t(f.titleKey)}</h3>
-                <p className="text-sm text-muted-foreground leading-relaxed">{t(f.descKey)}</p>
-              </motion.div>
+                <p id={`fd-${f.slug}`} className="text-sm text-muted-foreground leading-relaxed">{t(f.descKey)}</p>
+                <span className="inline-flex items-center gap-1 text-xs text-primary mt-3">
+                  {t("feature.learnmore")} <ArrowRight className="w-3 h-3" />
+                </span>
+              </motion.button>
             ))}
           </div>
         </div>
