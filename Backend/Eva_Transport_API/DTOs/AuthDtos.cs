@@ -16,6 +16,13 @@ namespace Eva_Transport_API.DTOs
 
     public record AuthResponse(string AccessToken, DateTime ExpiresAt, MeDto User);
 
+    /// <summary>
+    /// Returned instead of <see cref="AuthResponse"/> when the request has the header <c>X-Client: mobile</c>.
+    /// Mobile apps cannot use the httpOnly cookie well, so they get the refresh token in the body and keep it in
+    /// secure storage. Browsers never send this header and keep getting the cookie only.
+    /// </summary>
+    public record MobileAuthResponse(string AccessToken, DateTime ExpiresAt, MeDto User, string RefreshToken, DateTime RefreshExpiresAt);
+
     public record MeDto(
         string Id, string FullName, string Email, string Role, bool IsActive,
         int? CompanyId, string? CompanyName, int? EmployeeId, int? BusDriverId, int? TruckDriverId,

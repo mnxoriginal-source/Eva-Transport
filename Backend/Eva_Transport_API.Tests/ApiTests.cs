@@ -134,6 +134,45 @@ namespace Eva_Transport_API.Tests
         }
 
         [Fact]
+        public async Task Mobile_clients_get_the_refresh_token_in_the_body_and_can_refresh_and_sign_out_with_it()
+        {
+            var m = f.Client();
+            m.DefaultRequestHeaders.Add("X-Client", "mobile");
+
+            // Login: refresh token in the body, no cookie.
+            var login = await m.PostAsJsonAsync("/api/auth/login", new { email = ApiFactory.AdminEmail, password = ApiFactory.AdminPassword });
+            await login.EnsureOk();
+            var body = await login.Json();
+            var token1 = body.GetProperty("refreshToken").GetString();
+            Assert.False(string.IsNullOrEmpty(token1));
+            Assert.True(body.GetProperty("refreshExpiresAt").GetDateTime() > DateTime.UtcNow.AddDays(1));
+            Assert.Equal("Admin", body.GetProperty("user").GetProperty("role").GetString());
+            Assert.False(login.Headers.TryGetValues("Set-Cookie", out var cookies) && cookies.Any(c => c.StartsWith("eva_refresh=")));
+
+            // Refresh with the body token rotates it and returns a working access token.
+            var refresh = await m.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = token1 });
+            await refresh.EnsureOk();
+            var rb = await refresh.Json();
+            var token2 = rb.GetProperty("refreshToken").GetString();
+            Assert.NotEqual(token1, token2);
+            var me = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");
+            me.Headers.Authorization = new AuthenticationHeaderValue("Bearer", rb.GetProperty("accessToken").GetString());
+            await (await m.SendAsync(me)).EnsureOk();
+
+            // Re-using the rotated token is rejected (and revokes the family), as for browsers.
+            Assert.Equal(HttpStatusCode.Unauthorized, (await m.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = token1 })).StatusCode);
+
+            // Logout with the token in the body revokes it.
+            var token3 = (await (await m.PostAsJsonAsync("/api/auth/login", new { email = ApiFactory.AdminEmail, password = ApiFactory.AdminPassword })).Json())
+                .GetProperty("refreshToken").GetString();
+            Assert.Equal(HttpStatusCode.NoContent, (await m.PostAsJsonAsync("/api/auth/logout", new { refreshToken = token3 })).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await m.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = token3 })).StatusCode);
+
+            // A browser-style logout (no body, no content type) still works.
+            Assert.Equal(HttpStatusCode.NoContent, (await f.Client().PostAsync("/api/auth/logout", null)).StatusCode);
+        }
+
+        [Fact]
         public async Task Forgot_and_reset_password_flow()
         {
             var admin = await f.AdminAsync();

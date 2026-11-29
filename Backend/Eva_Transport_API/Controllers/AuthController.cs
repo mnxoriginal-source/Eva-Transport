@@ -18,13 +18,12 @@ namespace Eva_Transport_API.Controllers
     {
         private string? Ip => HttpContext.Connection.RemoteIpAddress?.ToString();
 
+        /// <summary>The Flutter app sends <c>X-Client: mobile</c>; it receives the refresh token in the body instead of a cookie.</summary>
+        private bool IsMobile => string.Equals(Request.Headers["X-Client"], "mobile", StringComparison.OrdinalIgnoreCase);
+
         [HttpPost("login"), AllowAnonymous, EnableRateLimiting(RateLimits.Auth)]
         public async Task<ActionResult<AuthResponse>> Login(LoginRequest req, CancellationToken ct)
-        {
-            var result = await auth.LoginAsync(req, Ip, ct);
-            SetRefreshCookie(result.RefreshToken, result.RefreshExpiresAt);
-            return result.Response;
-        }
+            => Respond(await auth.LoginAsync(req, Ip, ct));
 
         [HttpPost("refresh"), AllowAnonymous, EnableRateLimiting(RateLimits.Refresh)]
         public async Task<ActionResult<AuthResponse>> Refresh([FromBody] RefreshRequest? req, CancellationToken ct)
@@ -33,9 +32,7 @@ namespace Eva_Transport_API.Controllers
             if (string.IsNullOrEmpty(token)) throw new UnauthorizedException("No active session.");
             try
             {
-                var result = await auth.RefreshAsync(token, Ip, ct);
-                SetRefreshCookie(result.RefreshToken, result.RefreshExpiresAt);
-                return result.Response;
+                return Respond(await auth.RefreshAsync(token, Ip, ct));
             }
             catch (UnauthorizedException)
             {
@@ -47,7 +44,12 @@ namespace Eva_Transport_API.Controllers
         [HttpPost("logout"), AllowAnonymous]
         public async Task<IActionResult> Logout(CancellationToken ct)
         {
-            await auth.LogoutAsync(Request.Cookies[jwt.Value.RefreshCookieName], ct);
+            var token = Request.Cookies[jwt.Value.RefreshCookieName];
+            // Mobile clients send { refreshToken } in the body. Browsers send no body at all, so the body is only read
+            // for mobile requests with a JSON content type (a [FromBody] parameter would reject the browser's empty request).
+            if (string.IsNullOrEmpty(token) && IsMobile && Request.HasJsonContentType())
+                token = (await Request.ReadFromJsonAsync<RefreshRequest>(ct))?.RefreshToken;
+            await auth.LogoutAsync(token, ct);
             ClearRefreshCookie();
             return NoContent();
         }
@@ -79,9 +81,7 @@ namespace Eva_Transport_API.Controllers
         [HttpPost("change-password"), Authorize, EnableRateLimiting(RateLimits.Auth)]
         public async Task<ActionResult<AuthResponse>> ChangePassword(ChangePasswordRequest req, CancellationToken ct)
         {
-            var result = await auth.ChangePasswordAsync(me.UserId, req, Ip, ct);
-            SetRefreshCookie(result.RefreshToken, result.RefreshExpiresAt);
-            return result.Response;
+            return Respond(await auth.ChangePasswordAsync(me.UserId, req, Ip, ct));
         }
 
         [HttpGet("me"), Authorize]
@@ -89,6 +89,18 @@ namespace Eva_Transport_API.Controllers
 
         [HttpPut("me"), Authorize]
         public Task<MeDto> UpdateMe(UpdateProfileRequest req, CancellationToken ct) => auth.UpdateProfileAsync(me.UserId, req, ct);
+
+        /// <summary>Browsers: refresh token as httpOnly cookie, body unchanged. Mobile: no cookie, refresh token in the body.</summary>
+        private ActionResult<AuthResponse> Respond(AuthResult result)
+        {
+            if (IsMobile)
+            {
+                var r = result.Response;
+                return Ok(new MobileAuthResponse(r.AccessToken, r.ExpiresAt, r.User, result.RefreshToken, result.RefreshExpiresAt));
+            }
+            SetRefreshCookie(result.RefreshToken, result.RefreshExpiresAt);
+            return result.Response;
+        }
 
         private void SetRefreshCookie(string token, DateTime expires)
         {
