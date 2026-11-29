@@ -11,8 +11,9 @@ export default defineConfig(({ mode }) => {
     server: {
       host: "::",
       port: 8080,
-      // Testing on a phone over HTTPS through a Microsoft dev tunnel (see SETUP_GUIDE.md §12).
-      allowedHosts: [".devtunnels.ms"],
+      // Testing on a phone over HTTPS through a Microsoft dev tunnel (see SETUP_GUIDE.md §12),
+      // or a temporary public demo link through a Cloudflare quick tunnel (§15).
+      allowedHosts: [".devtunnels.ms", ".trycloudflare.com"],
       hmr: {
         overlay: false,
       },

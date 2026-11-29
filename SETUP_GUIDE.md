@@ -305,3 +305,20 @@ The script stops without changes unless the API reports the database `Eva_Transp
 $env:EVA_API="http://localhost:5017"; $env:EVA_DRIVER_EMAIL="hassan.mahmoud@horizon-ceramics.test"; $env:EVA_DRIVER_PASSWORD="Demo#User2026"
 node Backend/scripts/fake-gps.mjs --speed 60
 ```
+
+## 15. A temporary public link for a demo (Cloudflare quick tunnel)
+
+Gives anyone a link to the site running on your PC – no account needed. Use it **only with the presentation database**, and close it when the demo is over (anyone with the link can open the site while it runs).
+
+One-time: `winget install Cloudflare.cloudflared` (then reopen PowerShell).
+
+Every time:
+```powershell
+# 1. API on the presentation database (terminal 1)
+cd Backend/Eva_Transport_API; dotnet run --launch-profile http-demo-data
+# 2. Web app (terminal 2) – forwards /api and /hubs to the API, so only port 8080 is shared
+cd Frontend/eva-fleet-navigator-main; npm run dev
+# 3. Tunnel (terminal 3) – prints "https://<random words>.trycloudflare.com"
+cloudflared tunnel --url http://localhost:8080
+```
+Send that address to people. Your PC must stay on and awake; the address changes every time you start the tunnel. Stop with Ctrl+C in terminal 3. The first page load is slow (the dev server sends many small files); later pages are quicker.
