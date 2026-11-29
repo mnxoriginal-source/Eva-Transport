@@ -10,7 +10,21 @@ phase waits for the owner's "OK" before the next one starts. Talk to the owner i
 | 0 – Requirements check | ✅ Done (2026-11-29) | See "Machine setup" below |
 | 1 – ERD | ✅ Done, waiting for the owner's OK | `docs/ERD.md`, `docs/ERD.png/.svg`, `docs/erd/`, `docs/ERD.dbml` |
 | 2 – Figma | ✅ Done, waiting for the owner's OK (with Figma limits, see below) | Web file in Figma; **mobile design drawn as HTML → PNG** in `docs/design/mobile` (owner chose this when the Figma Starter plan blocked further MCP calls). Optional later: upload the PNGs to a Figma file "EVA Transport – Mobile" and finish the Design System page layout. |
-| 3 – Flutter app | ⏳ Not started | Will live in `Mobile/eva_mobile` |
+| 3 – Flutter app | 🟡 Step 1 of 7 done (2026-11-29) | `Mobile/eva_mobile`: setup, theme, i18n/RTL, API client, auth, role shells. Verified on the emulator against the dev DB (bus driver sign-in, Arabic RTL). Next: step 2 – Employee screens |
+
+## Phase 3 – how to build and run the app (state after step 1)
+
+- Backend change (commit ae7e681): `X-Client: mobile` → refresh token in the body (login, refresh, change-password), logout accepts
+  `{ refreshToken }`. Launch profile `http-dev-data-lan` (dev DB on http://0.0.0.0:5017).
+- Android SDK moved to **D:\Android\sdk** (C: was full and stalled the Gradle build). User env vars: `ANDROID_HOME`,
+  `ANDROID_SDK_ROOT` = D:\Android\sdk, `ANDROID_AVD_HOME` = D:\Android\avd, `GRADLE_USER_HOME` = D:\Android\gradle;
+  `flutter config --android-sdk D:\Android\sdk`. npm cache was cleared (re-downloads on demand).
+- Project fixes: `compileSdk = 37` (permission_handler needs it; platform `android-37.0` installed),
+  `kotlin.incremental=false` in android/gradle.properties (Kotlin incremental caches fail across drives D:/C: on Windows).
+- Texts: `node tool/export_i18n.mjs` regenerates assets/i18n/{en,ar}.json from the web's src/i18n + tool/mobile_texts.json.
+- Run: API `cd Backend/Eva_Transport_API; dotnet run --launch-profile http-dev-data-lan`; emulator
+  `& D:\Android\sdk\emulator\emulator.exe -avd Pixel_8_API_36`; app `cd Mobile/eva_mobile; flutter run` (first Gradle build ≈ 15 min).
+- Checks: `flutter analyze` (clean), `flutter test` (22 tests).
 
 ## Next step
 

@@ -1,0 +1,27 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/i18n/i18n.dart';
+import '../core/theme/app_theme.dart';
+import 'router.dart';
+
+class EvaApp extends ConsumerWidget {
+  const EvaApp({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tr = ref.watch(translationsProvider);
+    return MaterialApp.router(
+      title: 'EVA Transport',
+      debugShowCheckedModeBanner: false,
+      routerConfig: ref.watch(routerProvider),
+      locale: tr.locale,
+      supportedLocales: const [Locale('en'), Locale('ar')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      themeMode: ref.watch(themeModeProvider),
+      theme: buildTheme(Brightness.light, arabic: tr.isArabic),
+      darkTheme: buildTheme(Brightness.dark, arabic: tr.isArabic),
+    );
+  }
+}

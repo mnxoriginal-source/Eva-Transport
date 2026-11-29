@@ -1,0 +1,74 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../core/auth/auth_models.dart';
+import '../core/auth/session.dart';
+import '../features/auth/presentation/change_password_screen.dart';
+import '../features/auth/presentation/login_screen.dart';
+import '../features/auth/presentation/splash_screen.dart';
+import '../features/settings/presentation/settings_screen.dart';
+import '../features/shell/role_shell.dart';
+
+/// Role → URL prefix of its screens.
+const _rolePrefix = {
+  AppRole.employee: '/employee',
+  AppRole.busDriver: '/bus',
+  AppRole.truckDriver: '/truck',
+  AppRole.admin: '/admin',
+};
+
+/// Pure redirect rule (unit-tested): where should [location] go for [session]? null = stay.
+String? redirectFor(SessionState session, String location) {
+  const open = {'/settings'};
+  if (open.contains(location)) return null;
+  switch (session) {
+    case SessionRestoring() || SessionUnreachable():
+      return location == '/splash' ? null : '/splash';
+    case SignedOut():
+      return location == '/login' ? null : '/login';
+    case SignedIn(:final user):
+      if (user.mustChangePassword) return location == '/change-password' ? null : '/change-password';
+      final prefix = _rolePrefix[user.role]!;
+      if (!location.startsWith('$prefix/')) return homeOf(user.role);
+      return null;
+  }
+}
+
+StatefulShellRoute _roleShell(AppRole role, List<Widget Function()> screens) {
+  final tabs = roleTabs[role]!;
+  return StatefulShellRoute.indexedStack(
+    builder: (context, state, shell) => RoleShell(role: role, shell: shell),
+    branches: [
+      for (var i = 0; i < tabs.length; i++)
+        StatefulShellBranch(routes: [GoRoute(path: tabs[i].path, builder: (context, state) => screens[i]())]),
+    ],
+  );
+}
+
+List<Widget Function()> _placeholders(AppRole role, String roleKey) => [
+      () => RoleHomePlaceholder(roleKey: roleKey),
+      for (final tab in roleTabs[role]!.skip(1)) () => ComingSoonTab(titleKey: tab.labelKey, icon: tab.icon),
+    ];
+
+final routerProvider = Provider<GoRouter>((ref) {
+  final refresh = ValueNotifier(0);
+  ref.listen(sessionProvider, (_, _) => refresh.value++);
+  ref.onDispose(refresh.dispose);
+
+  return GoRouter(
+    initialLocation: '/splash',
+    refreshListenable: refresh,
+    redirect: (context, state) => redirectFor(ref.read(sessionProvider), state.matchedLocation),
+    routes: [
+      GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
+      GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+      GoRoute(path: '/change-password', builder: (_, _) => const ChangePasswordScreen()),
+      GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
+      _roleShell(AppRole.employee, _placeholders(AppRole.employee, 'role.worker')),
+      _roleShell(AppRole.busDriver, _placeholders(AppRole.busDriver, 'role.bus')),
+      _roleShell(AppRole.truckDriver, _placeholders(AppRole.truckDriver, 'role.truck')),
+      _roleShell(AppRole.admin, _placeholders(AppRole.admin, 'role.admin')),
+    ],
+  );
+});
