@@ -40,5 +40,36 @@
   "m.settings.serverHelp": { "en": "For testing on a phone: http://<PC IP>:5017. Leave empty for the default.", "ar": "للتجربة على هاتف: http://<IP الجهاز>:5017. اتركه فارغاً للقيمة الافتراضية." },
   "m.greet.morning": { "en": "Good morning, {name}", "ar": "صباح الخير يا {name}" },
   "m.greet.afternoon": { "en": "Good afternoon, {name}", "ar": "مساء الخير يا {name}" },
-  "m.greet.evening": { "en": "Good evening, {name}", "ar": "مساء الخير يا {name}" }
+  "m.greet.evening": { "en": "Good evening, {name}", "ar": "مساء الخير يا {name}" },
+
+  "m.time.now": { "en": "now", "ar": "الآن" },
+  "m.time.minutes": { "en": "{n} min ago", "ar": "منذ {n} د" },
+  "m.time.hours": { "en": "{n} h ago", "ar": "منذ {n} س" },
+  "m.time.yesterday": { "en": "yesterday", "ar": "أمس" },
+  "m.time.days": { "en": "{n} days ago", "ar": "منذ {n} أيام" },
+  "m.unit.kmh": { "en": "km/h", "ar": "كم/س" },
+  "m.notif.unread": { "en": "{n} unread", "ar": "{n} غير مقروءة" },
+
+  "m.chat.new": { "en": "New conversation", "ar": "محادثة جديدة" },
+  "m.chat.search": { "en": "Search conversations", "ar": "ابحث في المحادثات" },
+  "m.chat.searchContacts": { "en": "Search people", "ar": "ابحث عن شخص" },
+  "m.chat.empty": { "en": "No conversations yet", "ar": "لا توجد محادثات بعد" },
+  "m.chat.emptyHint": { "en": "Start one with the pencil button.", "ar": "ابدأ محادثة بزر القلم." },
+  "m.chat.you": { "en": "You", "ar": "أنت" },
+  "m.chat.typeHint": { "en": "Type a message…", "ar": "اكتب رسالة…" },
+  "m.chat.noMessages": { "en": "No messages yet. Say hello!", "ar": "لا توجد رسائل بعد. ابدأ بالتحية!" },
+
+  "m.report.title": { "en": "Report a problem", "ar": "الإبلاغ عن مشكلة" },
+  "m.report.titleShort": { "en": "At least 3 characters.", "ar": "3 أحرف على الأقل." },
+  "m.report.descriptionShort": { "en": "At least 5 characters.", "ar": "5 أحرف على الأقل." },
+  "m.report.photo": { "en": "Photo", "ar": "صورة" },
+  "m.report.file": { "en": "File", "ar": "ملف" },
+  "m.report.fileRules": { "en": "JPG, PNG, WEBP or PDF · max 10 MB", "ar": "JPG أو PNG أو WEBP أو PDF · حتى 10 ميجابايت" },
+  "m.report.empty": { "en": "No reports yet", "ar": "لا توجد بلاغات بعد" },
+  "m.report.emptyHint": { "en": "Use “New report” to tell the administrator about a problem.", "ar": "استخدم \"بلاغ جديد\" لإبلاغ المسؤول بمشكلة." },
+  "m.report.action.Created": { "en": "Report created", "ar": "تم إنشاء البلاغ" },
+  "m.report.action.Comment": { "en": "Comment", "ar": "تعليق" },
+  "m.report.action.Assigned": { "en": "Assigned", "ar": "تم الإسناد" },
+  "m.report.action.StatusChanged": { "en": "Status changed", "ar": "تغيّرت الحالة" },
+  "m.report.action.Updated": { "en": "Updated", "ar": "تم التحديث" }
 }

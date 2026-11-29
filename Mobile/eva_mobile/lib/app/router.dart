@@ -7,8 +7,18 @@ import '../core/auth/session.dart';
 import '../features/auth/presentation/change_password_screen.dart';
 import '../features/auth/presentation/login_screen.dart';
 import '../features/auth/presentation/splash_screen.dart';
+import '../features/employee/presentation/employee_home_screen.dart';
+import '../features/employee/presentation/employee_map_screen.dart';
+import '../features/messages/presentation/chat_screen.dart';
+import '../features/messages/presentation/conversations_screen.dart';
+import '../features/notifications/presentation/notifications_screen.dart';
+import '../features/reports/presentation/my_reports_screen.dart';
+import '../features/reports/presentation/report_detail_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
 import '../features/shell/role_shell.dart';
+
+/// Report types each role may create (same rule as the API: employees EmployeeRequest/Incident/Operational).
+const employeeReportTypes = ['EmployeeRequest', 'Incident', 'Operational'];
 
 /// Role → URL prefix of its screens.
 const _rolePrefix = {
@@ -18,10 +28,14 @@ const _rolePrefix = {
   AppRole.admin: '/admin',
 };
 
+/// Screens every signed-in role may open on top of its tabs.
+const _sharedPrefixes = ['/chat/', '/report/', '/notifications', '/messages'];
+
 /// Pure redirect rule (unit-tested): where should [location] go for [session]? null = stay.
 String? redirectFor(SessionState session, String location) {
   const open = {'/settings'};
   if (open.contains(location)) return null;
+  if (session is SignedIn && !session.user.mustChangePassword && _sharedPrefixes.any(location.startsWith)) return null;
   switch (session) {
     case SessionRestoring() || SessionUnreachable():
       return location == '/splash' ? null : '/splash';
@@ -65,7 +79,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(path: '/change-password', builder: (_, _) => const ChangePasswordScreen()),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
-      _roleShell(AppRole.employee, _placeholders(AppRole.employee, 'role.worker')),
+      GoRoute(path: '/chat/:id', builder: (_, s) => ChatScreen(conversationId: int.parse(s.pathParameters['id']!))),
+      GoRoute(path: '/report/:id', builder: (_, s) => ReportDetailScreen(reportId: int.parse(s.pathParameters['id']!))),
+      GoRoute(path: '/notifications', builder: (_, _) => const NotificationsScreen(showBack: true)),
+      GoRoute(path: '/messages', builder: (_, _) => const ConversationsScreen(showBack: true)),
+      _roleShell(AppRole.employee, [
+        () => const EmployeeHomeScreen(),
+        () => const EmployeeMapScreen(),
+        () => const ConversationsScreen(),
+        () => const NotificationsScreen(),
+        () => const MyReportsScreen(types: employeeReportTypes),
+      ]),
       _roleShell(AppRole.busDriver, _placeholders(AppRole.busDriver, 'role.bus')),
       _roleShell(AppRole.truckDriver, _placeholders(AppRole.truckDriver, 'role.truck')),
       _roleShell(AppRole.admin, _placeholders(AppRole.admin, 'role.admin')),

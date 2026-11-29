@@ -10,7 +10,7 @@ phase waits for the owner's "OK" before the next one starts. Talk to the owner i
 | 0 – Requirements check | ✅ Done (2026-11-29) | See "Machine setup" below |
 | 1 – ERD | ✅ Done, waiting for the owner's OK | `docs/ERD.md`, `docs/ERD.png/.svg`, `docs/erd/`, `docs/ERD.dbml` |
 | 2 – Figma | ✅ Done, waiting for the owner's OK (with Figma limits, see below) | Web file in Figma; **mobile design drawn as HTML → PNG** in `docs/design/mobile` (owner chose this when the Figma Starter plan blocked further MCP calls). Optional later: upload the PNGs to a Figma file "EVA Transport – Mobile" and finish the Design System page layout. |
-| 3 – Flutter app | 🟡 Step 1 of 7 done (2026-11-29) | `Mobile/eva_mobile`: setup, theme, i18n/RTL, API client, auth, role shells. Verified on the emulator against the dev DB (bus driver sign-in, Arabic RTL). Next: step 2 – Employee screens |
+| 3 – Flutter app | 🟡 Steps 1–2 of 7 done (2026-11-29) | Step 1: setup, theme, i18n/RTL, API client, auth, role shells. Step 2: employee home (live ETA, mini map, next bus, call/message driver, quick messages), live map, notifications, conversations + chat, my reports + report sheet (attachments) + report detail; SignalR (message, notification, location, conversationRead). Verified on the emulator with trip #6 + fake GPS. Next: step 3 – Bus driver |
 
 ## Phase 3 – how to build and run the app (state after step 1)
 
@@ -24,7 +24,13 @@ phase waits for the owner's "OK" before the next one starts. Talk to the owner i
 - Texts: `node tool/export_i18n.mjs` regenerates assets/i18n/{en,ar}.json from the web's src/i18n + tool/mobile_texts.json.
 - Run: API `cd Backend/Eva_Transport_API; dotnet run --launch-profile http-dev-data-lan`; emulator
   `& D:\Android\sdk\emulator\emulator.exe -avd Pixel_8_API_36`; app `cd Mobile/eva_mobile; flutter run` (first Gradle build ≈ 15 min).
-- Checks: `flutter analyze` (clean), `flutter test` (22 tests).
+- Checks: `flutter analyze` (clean), `flutter test` (29 tests after step 2).
+- Dev-DB test data made for step 2 (as admin through the API): trip #1 (stale, InProgress since 28 Nov) set to Completed;
+  new bus trip #6 "Evening shift" with employee #1. Live test: `node Backend/scripts/fake-gps.mjs --trip 6 --speed 12 --interval 2`
+  (EVA_DRIVER_EMAIL=busdriver@eva-dev.test, password from the owner).
+- Emulator tip: after installing, wait ~20 s before typing; input sent while a debug build is still starting triggers
+  Android's "isn't responding" dialog (not an app bug – verified: 0 % CPU, no Flutter errors, works when left to start).
+- Old notifications (before the server sent textKey) show raw values like "InProgress" on web and mobile; new ones are translated.
 
 ## Next step
 

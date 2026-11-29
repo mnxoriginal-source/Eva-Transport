@@ -4,7 +4,9 @@ import 'package:eva_mobile/core/auth/token_storage.dart';
 import 'package:eva_mobile/core/config/app_config.dart';
 import 'package:eva_mobile/core/i18n/i18n.dart';
 import 'package:eva_mobile/core/network/api_exception.dart';
+import 'package:eva_mobile/core/realtime/realtime.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 
 Map<String, dynamic> userJson({String role = 'Employee', bool mustChange = false}) => {
@@ -78,13 +80,16 @@ Future<ProviderContainer> makeContainer({
   required MemoryTokenStorage storage,
   Map<String, Object> prefs = const {},
   TextBundles? texts,
+  List<Override> extra = const [],
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
   final p = await SharedPreferences.getInstance();
-  return ProviderContainer(overrides: [
+  return ProviderContainer(retry: (_, _) => null, overrides: [
     sharedPreferencesProvider.overrideWithValue(p),
     textBundlesProvider.overrideWithValue(texts ?? testTexts),
     authApiProvider.overrideWithValue(api),
     tokenStorageProvider.overrideWithValue(storage),
+    realtimeConnectorProvider.overrideWith((ref) {}), // no SignalR in tests
+    ...extra,
   ]);
 }
