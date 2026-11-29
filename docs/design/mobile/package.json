@@ -1,0 +1,12 @@
+{
+  "name": "eva-mobile-design",
+  "private": true,
+  "type": "module",
+  "description": "Mobile design mockups for EVA Transport (390x844). Screens are HTML built from the web app's design tokens and rendered to PNG.",
+  "scripts": {
+    "render": "node render.mjs"
+  },
+  "dependencies": {
+    "puppeteer-core": "^24.0.0"
+  }
+}

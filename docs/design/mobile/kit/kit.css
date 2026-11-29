@@ -1,0 +1,130 @@
+/* EVA Transport – mobile design kit.
+   Colour tokens are copied from Frontend/eva-fleet-navigator-main/src/index.css (same HSL values),
+   so the mobile design and the Figma variables ("Color – Dark" / "Color – Light") match the web app. */
+
+.dark {
+  --background: 210 11% 4%; --foreground: 45 100% 95%;
+  --card: 210 11% 7%; --popover: 210 11% 7%;
+  --primary: 43 100% 58%; --primary-foreground: 210 30% 4%; --primary-text: 43 100% 58%;
+  --secondary: 210 11% 12%; --secondary-foreground: 45 100% 90%;
+  --muted: 210 11% 14%; --muted-foreground: 210 10% 55%;
+  --destructive: 0 72% 51%; --destructive-text: 0 72% 51%;
+  --success: 142 71% 45%; --success-text: 142 71% 45%;
+  --warning: 38 92% 50%; --warning-text: 38 92% 50%;
+  --border: 210 11% 16%; --ring: 43 100% 58%;
+  --nav: 210 11% 6%;
+  --map-filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9) saturate(0.6);
+}
+.light {
+  --background: 40 30% 96%; --foreground: 210 20% 12%;
+  --card: 40 25% 93%; --popover: 40 25% 93%;
+  --primary: 43 100% 45%; --primary-foreground: 210 30% 4%; --primary-text: 32 100% 28%;
+  --secondary: 40 20% 88%; --secondary-foreground: 210 20% 20%;
+  --muted: 40 15% 85%; --muted-foreground: 210 10% 40%;
+  --destructive: 0 72% 51%; --destructive-text: 0 72% 42%;
+  --success: 142 71% 35%; --success-text: 142 72% 27%;
+  --warning: 38 92% 45%; --warning-text: 28 95% 32%;
+  --border: 40 15% 82%; --ring: 43 100% 45%;
+  --nav: 40 25% 94%;
+  --map-filter: none;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 390px; height: 844px; overflow: hidden; }
+body {
+  background: hsl(var(--background)); color: hsl(var(--foreground));
+  font-family: 'Inter', 'Noto Sans Arabic', sans-serif; font-size: 14px; line-height: 20px;
+  -webkit-font-smoothing: antialiased;
+}
+[dir=rtl] body, [dir=rtl] { font-family: 'Noto Sans Arabic', 'Inter', sans-serif; }
+h1, h2, h3, .display { font-family: 'Space Grotesk', 'Noto Sans Arabic', sans-serif; }
+[dir=rtl] h1, [dir=rtl] h2, [dir=rtl] h3, [dir=rtl] .display { font-family: 'Noto Sans Arabic', 'Space Grotesk', sans-serif; font-weight: 700; }
+
+/* ── Phone chrome ── */
+.screen { position: relative; width: 390px; height: 844px; display: flex; flex-direction: column; overflow: hidden; }
+.statusbar { height: 44px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; font-size: 14px; font-weight: 600; direction: ltr; }
+.statusbar .icons { display: flex; gap: 6px; align-items: center; }
+.statusbar svg { width: 16px; height: 16px; }
+.appbar { height: 56px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 16px; }
+.appbar .title { flex: 1; }
+.appbar h1 { font-size: 22px; line-height: 28px; }
+.appbar .sub { font-size: 12px; color: hsl(var(--muted-foreground)); }
+.logo { width: 40px; height: 40px; border-radius: 12px; background: hsl(43 100% 58%); display: grid; place-items: center; overflow: hidden; flex: none; }
+.logo img { width: 100%; height: 100%; object-fit: cover; }
+.icon-btn { position: relative; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: hsl(var(--secondary) / 0.6); flex: none; }
+.icon-btn svg { width: 20px; height: 20px; }
+.dot { position: absolute; top: 6px; inset-inline-end: 6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); font-size: 10px; font-weight: 700; display: grid; place-items: center; line-height: 1; }
+.content { flex: 1; overflow: hidden; padding: 8px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+.bottomnav { flex: none; height: 84px; padding: 8px 8px 24px; display: flex; background: hsl(var(--nav)); border-top: 1px solid hsl(var(--border)); }
+.bottomnav a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 500; color: hsl(var(--muted-foreground)); text-decoration: none; }
+.bottomnav a .pill { width: 56px; height: 30px; border-radius: 99px; display: grid; place-items: center; }
+.bottomnav a svg { width: 22px; height: 22px; }
+.bottomnav a.active { color: hsl(var(--primary-text)); }
+.bottomnav a.active .pill { background: hsl(var(--primary) / 0.15); }
+.home-indicator { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 134px; height: 5px; border-radius: 99px; background: hsl(var(--foreground) / 0.35); }
+
+/* ── Building blocks ── */
+.card { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: 16px; padding: 16px; }
+.row { display: flex; align-items: center; gap: 12px; }
+.col { display: flex; flex-direction: column; gap: 4px; }
+.grow { flex: 1; min-width: 0; }
+.muted { color: hsl(var(--muted-foreground)); }
+.small { font-size: 12px; line-height: 16px; }
+.label { font-size: 14px; font-weight: 500; }
+.caps { font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: hsl(var(--muted-foreground)); }
+[dir=rtl] .caps { letter-spacing: 0; }
+.value { font-family: 'Space Grotesk', sans-serif; font-size: 26px; line-height: 32px; font-weight: 700; }
+.ibox { width: 40px; height: 40px; border-radius: 10px; background: hsl(var(--primary) / 0.12); color: hsl(var(--primary-text)); display: grid; place-items: center; flex: none; }
+.ibox svg { width: 20px; height: 20px; }
+.ibox.success { background: hsl(var(--success) / 0.15); color: hsl(var(--success-text)); }
+.ibox.warning { background: hsl(var(--warning) / 0.15); color: hsl(var(--warning-text)); }
+.ibox.destructive { background: hsl(var(--destructive) / 0.15); color: hsl(var(--destructive-text)); }
+.divider { height: 1px; background: hsl(var(--border)); }
+
+.btn { height: 52px; border-radius: 14px; border: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; padding: 0 18px; font-family: inherit; }
+[dir=rtl] .btn { letter-spacing: 0; font-size: 15px; }
+.btn svg { width: 18px; height: 18px; }
+.btn.primary { background: linear-gradient(135deg, hsl(var(--primary)), hsl(35 100% 50%)); color: hsl(var(--primary-foreground)); box-shadow: 0 4px 20px hsl(var(--primary) / 0.3); }
+.btn.secondary { background: hsl(var(--secondary)); color: hsl(var(--secondary-foreground)); }
+.btn.outline { background: transparent; border: 1px solid hsl(var(--border)); color: hsl(var(--foreground)); }
+.btn.warning { background: hsl(var(--warning) / 0.15); color: hsl(var(--warning-text)); }
+.btn.destructive { background: hsl(var(--destructive)); color: #fff; }
+.btn.sm { height: 40px; border-radius: 12px; font-size: 12px; padding: 0 14px; }
+.btn.block { width: 100%; }
+
+.field { display: flex; flex-direction: column; gap: 8px; }
+.input { height: 52px; border-radius: 14px; border: 1px solid hsl(var(--border)); background: hsl(var(--secondary) / 0.5); display: flex; align-items: center; gap: 10px; padding: 0 14px; color: hsl(var(--muted-foreground)); font-size: 15px; }
+.input.focus { border-color: hsl(var(--ring)); box-shadow: 0 0 20px hsl(var(--primary) / 0.15); color: hsl(var(--foreground)); }
+.input svg { width: 18px; height: 18px; flex: none; }
+
+.badge { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 99px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.badge .b { width: 6px; height: 6px; border-radius: 99px; background: currentColor; }
+.badge.success { background: hsl(var(--success) / 0.15); color: hsl(var(--success-text)); }
+.badge.warning { background: hsl(var(--warning) / 0.15); color: hsl(var(--warning-text)); }
+.badge.destructive { background: hsl(var(--destructive) / 0.15); color: hsl(var(--destructive-text)); }
+.badge.primary { background: hsl(var(--primary) / 0.15); color: hsl(var(--primary-text)); }
+.badge.muted { background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); }
+
+.chip { height: 44px; border-radius: 12px; border: 1px solid hsl(var(--border)); background: hsl(var(--secondary) / 0.5); display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 13px; font-weight: 500; }
+.chip svg { width: 16px; height: 16px; flex: none; }
+.toggle { width: 52px; height: 32px; border-radius: 99px; background: hsl(var(--muted)); position: relative; flex: none; }
+.toggle::after { content: ''; position: absolute; top: 4px; inset-inline-start: 4px; width: 24px; height: 24px; border-radius: 99px; background: hsl(var(--muted-foreground)); }
+.toggle.on { background: hsl(var(--success)); }
+.toggle.on::after { inset-inline-start: 24px; background: #fff; }
+.progress { height: 6px; border-radius: 99px; background: hsl(var(--muted)); overflow: hidden; }
+.progress > i { display: block; height: 100%; border-radius: 99px; background: hsl(var(--primary)); }
+.avatar { width: 40px; height: 40px; border-radius: 99px; background: hsl(var(--secondary)); display: grid; place-items: center; font-weight: 600; font-size: 14px; flex: none; }
+.pulse { width: 8px; height: 8px; border-radius: 99px; background: hsl(var(--success)); box-shadow: 0 0 8px hsl(var(--success) / 0.8); flex: none; }
+
+.map { border-radius: 16px; overflow: hidden; border: 1px solid hsl(var(--border)); position: relative; }
+.map .leaflet-tile-pane { filter: var(--map-filter); }
+.map .leaflet-control-attribution { font-size: 9px; }
+.marker { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; box-shadow: 0 0 0 3px hsl(var(--background)), 0 4px 12px rgba(0,0,0,.4); }
+.marker svg { width: 18px; height: 18px; }
+.marker.bus { background: hsl(43 100% 58%); color: #0a0d10; }
+.marker.me { width: 22px; height: 22px; border-radius: 99px; background: #22c55e; }
+.marker.stop { width: 16px; height: 16px; border-radius: 99px; background: #fff; border: 3px solid #0a0d10; }
+
+.sheet-scrim { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+.sheet { position: absolute; inset-inline: 0; bottom: 0; background: hsl(var(--popover)); border-radius: 24px 24px 0 0; border-top: 1px solid hsl(var(--border)); padding: 12px 20px 36px; display: flex; flex-direction: column; gap: 16px; }
+.sheet .grab { width: 40px; height: 4px; border-radius: 99px; background: hsl(var(--muted-foreground) / 0.5); align-self: center; }
