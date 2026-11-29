@@ -58,63 +58,66 @@
     --glow-primary-strong: 43 100% 58% / 0.3;
   }
 
-  /* ── Light Theme ── */
+  /* ── Light Theme ──
+     Calm warm-grey page, cards a step lighter, a softer amber, dark slate text.
+     Every text pair passes WCAG AA: check with `node scripts/contrast-light.mjs`. */
   .light {
-    --background: 40 30% 96%;
-    --foreground: 210 20% 12%;
+    --background: 40 8% 93%;
+    --foreground: 215 28% 16%;
 
-    --card: 40 25% 93%;
-    --card-foreground: 210 20% 12%;
+    --card: 40 12% 97%;
+    --card-foreground: 215 28% 16%;
 
-    --popover: 40 25% 93%;
-    --popover-foreground: 210 20% 12%;
+    --popover: 40 12% 97%;
+    --popover-foreground: 215 28% 16%;
 
-    --primary: 43 100% 45%;
-    /* dark text on the yellow (white on it was 2.2:1; this is 9:1) */
-    --primary-foreground: 210 30% 4%;
+    --primary: 41 78% 50%;
+    /* dark text on the amber (8.3:1) */
+    --primary-foreground: 215 35% 9%;
 
-    /* Readable text shades for the light background (≥ 4.3:1 on page, cards and tinted badges).
-       The bright colours above stay for backgrounds, borders and icons. */
-    --primary-text: 32 100% 28%;
-    --warning-text: 28 95% 32%;
-    --success-text: 142 72% 27%;
-    --destructive-text: 0 72% 42%;
+    /* Readable text shades for the light background (≥ 5:1 on page, cards and tinted badges).
+       The brighter colours stay for backgrounds, borders and icons. */
+    --primary-text: 32 100% 27%;
+    --warning-text: 28 95% 29%;
+    --success-text: 142 72% 23%;
+    --destructive-text: 0 72% 40%;
 
-    --secondary: 40 20% 88%;
-    --secondary-foreground: 210 20% 20%;
+    --secondary: 40 8% 89%;
+    --secondary-foreground: 215 25% 20%;
 
-    --muted: 40 15% 85%;
-    --muted-foreground: 210 10% 40%;
+    --muted: 40 7% 89%;
+    --muted-foreground: 215 13% 35%;
 
-    --accent: 43 100% 45%;
-    --accent-foreground: 210 30% 4%;
+    --accent: 41 78% 50%;
+    --accent-foreground: 215 35% 9%;
 
-    --destructive: 0 72% 51%;
+    --destructive: 0 70% 47%;
     --destructive-foreground: 0 0% 100%;
 
-    --success: 142 71% 35%;
+    --success: 142 64% 30%;
     --success-foreground: 0 0% 100%;
 
-    --warning: 38 92% 45%;
-    --warning-foreground: 0 0% 0%;
+    --warning: 38 85% 48%;
+    --warning-foreground: 215 35% 9%;
 
-    --border: 40 15% 82%;
-    --input: 40 15% 82%;
-    --ring: 43 100% 45%;
+    /* soft lines between areas; input borders and the focus ring reach 3:1 */
+    --border: 35 9% 82%;
+    --input: 220 9% 54%;
+    --ring: 34 90% 36%;
 
-    --sidebar-background: 40 25% 94%;
-    --sidebar-foreground: 210 20% 15%;
-    --sidebar-primary: 43 100% 45%;
-    --sidebar-primary-foreground: 210 30% 4%;
-    --sidebar-accent: 40 20% 90%;
-    --sidebar-accent-foreground: 210 20% 15%;
-    --sidebar-border: 40 15% 82%;
-    --sidebar-ring: 43 100% 45%;
+    --sidebar-background: 40 10% 95.5%;
+    --sidebar-foreground: 215 28% 16%;
+    --sidebar-primary: 41 78% 50%;
+    --sidebar-primary-foreground: 215 35% 9%;
+    --sidebar-accent: 40 8% 89%;
+    --sidebar-accent-foreground: 215 28% 16%;
+    --sidebar-border: 35 9% 82%;
+    --sidebar-ring: 34 90% 36%;
 
-    --glass-bg: 40 25% 95% / 0.7;
-    --glass-border: 40 15% 75% / 0.3;
-    --glow-primary: 43 100% 45% / 0.12;
-    --glow-primary-strong: 43 100% 45% / 0.25;
+    --glass-bg: 40 12% 97% / 0.9;
+    --glass-border: 35 9% 72% / 0.45;
+    --glow-primary: 41 78% 50% / 0.06;
+    --glow-primary-strong: 41 78% 50% / 0.14;
   }
 }
 
@@ -427,3 +430,37 @@
 .light .text-success { color: hsl(var(--success-text)); }
 .light .text-destructive { color: hsl(var(--destructive-text)); }
 .light .text-gradient, .light .text-gradient-wide { background-image: linear-gradient(135deg, hsl(var(--primary-text)), hsl(36 100% 38%)); }
+
+/* ── Light theme only: calmer surfaces, softer effects (the dark theme is not affected) ── */
+/* cards sit slightly above the page */
+.light .glass-card, .light .glass-card-hover, .light .stat-card, .light .glass-card-premium {
+  border-color: hsl(var(--border));
+  box-shadow: 0 1px 2px hsl(215 25% 20% / 0.05), 0 2px 8px hsl(215 25% 20% / 0.04);
+}
+.light .glass-card-hover:hover, .light .stat-card:hover, .light .glass-card-premium:hover {
+  border-color: hsl(var(--primary) / 0.45);
+  box-shadow: 0 6px 20px hsl(215 25% 20% / 0.08);
+}
+.light .sidebar-item.active { box-shadow: none; }
+/* landing / intro / 404 background: a whisper of amber instead of a yellow wash */
+.light .bg-gradient-mesh {
+  background:
+    radial-gradient(ellipse at 20% 50%, hsl(var(--primary) / 0.05) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 20%, hsl(var(--primary) / 0.035) 0%, transparent 50%),
+    hsl(var(--background));
+}
+.light .grid-bg { background-image: linear-gradient(hsl(var(--border) / 0.35) 1px, transparent 1px), linear-gradient(90deg, hsl(var(--border) / 0.35) 1px, transparent 1px); }
+.light .eva-ambient { opacity: 0.45; }
+/* OpenStreetMap tiles: take the glare off */
+.light .eva-map-tiles { filter: brightness(0.93) saturate(0.8) contrast(0.95); }
+/* dialog / sheet backdrops: dim, not black */
+.light .bg-black\/80 { background-color: hsl(215 30% 12% / 0.45); }
+/* faint helper text and placeholders stay readable */
+.light .text-muted-foreground\/50 { color: hsl(var(--muted-foreground)); }
+.light .placeholder\:text-muted-foreground\/50::placeholder { color: hsl(var(--muted-foreground) / 0.85); }
+.light .eva-enter-hint { opacity: 0.9; }
+/* login photo: a lighter veil so the photo is not washed out */
+.light .eva-login-veil { opacity: 0.7; }
+.light .btn-premium { background: linear-gradient(135deg, hsl(var(--primary)), hsl(36 80% 50%)); }
+/* form fields drawn with the soft border get the 3:1 input border (the focus colour still wins) */
+.light :is(input, select, textarea).border-border:not(:focus) { border-color: hsl(var(--input)); }

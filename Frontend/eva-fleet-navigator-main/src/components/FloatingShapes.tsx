@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 
 const FloatingShapes = () => (
-  <div className="fixed inset-0 pointer-events-none overflow-hidden">
+  <div className="eva-ambient fixed inset-0 pointer-events-none overflow-hidden">
     {/* Hexagonal shape */}
     <motion.div
       className="absolute w-20 h-20 sm:w-32 sm:h-32 border border-primary/10 rounded-2xl"

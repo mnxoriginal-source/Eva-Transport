@@ -299,7 +299,7 @@ const Landing = () => {
                   </motion.div>
                   <h3 className="font-display font-semibold text-lg mb-2 group-hover:text-primary transition-colors duration-300">{t(r.labelKey)}</h3>
                   <p className="text-xs text-muted-foreground mb-5 leading-relaxed">{t(r.descKey)}</p>
-                  <div className="flex items-center gap-2 text-primary text-xs font-semibold tracking-wider uppercase opacity-60 group-hover:opacity-100 transition-opacity duration-300">
+                  <div className="eva-enter-hint flex items-center gap-2 text-primary text-xs font-semibold tracking-wider uppercase opacity-60 group-hover:opacity-100 transition-opacity duration-300">
                     <span>{t("role.enter")}</span>
                     <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform duration-300 rtl:rotate-180" />
                   </div>

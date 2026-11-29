@@ -23,7 +23,7 @@ const ParticleField = ({ count = 30, className = "" }: ParticleFieldProps) => {
   );
 
   return (
-    <div className={`fixed inset-0 pointer-events-none overflow-hidden ${className}`}>
+    <div className={`eva-ambient fixed inset-0 pointer-events-none overflow-hidden ${className}`}>
       {particles.map((p) => (
         <motion.div
           key={p.id}

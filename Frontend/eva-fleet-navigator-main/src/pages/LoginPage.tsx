@@ -83,7 +83,7 @@ const LoginPage = () => {
           className="absolute inset-0 bg-cover bg-center"
           style={{ backgroundImage: "url('/images/login-bg.jpg')" }}
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-background via-background/60 to-background" />
+        <div className="eva-login-veil absolute inset-0 bg-gradient-to-r from-background via-background/60 to-background" />
         <div className="absolute inset-0 bg-gradient-to-t from-background/80 via-transparent to-background/40" />
 
         <motion.div
