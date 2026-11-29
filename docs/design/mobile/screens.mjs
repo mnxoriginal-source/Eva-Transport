@@ -1,28 +1,13 @@
 // Mobile screens (390x844). Each screen is a function (ctx) => { html, maps? }.
-// ctx: { t(key, vars), d(obj) for {en, ar} data, icon(name), lang, theme }
+// ctx: { t(key, vars), L(en, ar), d({en, ar}), icon(name), lang, theme, fwd, back }
+// This file holds the three home screens; the rest live in screens-shared / screens-drivers / screens-admin.
 import { data } from './texts.mjs';
+import { statusBar, bottomNav, appBar } from './ui.mjs';
+import { sharedScreens } from './screens-shared.mjs';
+import { driverScreens } from './screens-drivers.mjs';
+import { adminScreens } from './screens-admin.mjs';
 
-const statusBar = ({ icon }) => `
-  <div class="statusbar"><span>9:41</span><span class="icons">${icon('signal')}${icon('wifi')}${icon('battery-full')}</span></div>`;
-
-const bottomNav = (ctx, items, active) => `
-  <nav class="bottomnav">${items.map(([key, ic]) => `
-    <a class="${key === active ? 'active' : ''}"><span class="pill">${ctx.icon(ic)}</span>${ctx.t(key)}</a>`).join('')}
-  </nav><div class="home-indicator"></div>`;
-
-const appBar = (ctx, title, sub, badge = 0) => `
-  <header class="appbar">
-    <div class="logo"><img src="LOGO"></div>
-    <div class="title"><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div>
-    <div class="icon-btn">${ctx.icon('bell')}${badge ? `<span class="dot">${badge}</span>` : ''}</div>
-  </header>`;
-
-export const NAV = {
-  worker: [['nav.home', 'house'], ['nav.map', 'map-pin'], ['nav.messages', 'message-square'], ['nav.alerts', 'bell'], ['nav.report', 'triangle-alert']],
-  bus: [['nav.home', 'house'], ['nav.route', 'navigation'], ['nav.workers', 'users'], ['nav.reports', 'file-text'], ['nav.messages', 'message-square']],
-};
-
-export const screens = {
+const homeScreens = {
   // ───────── Shared: sign in ─────────
   'shared-signin': (ctx) => ({
     html: `
@@ -85,7 +70,7 @@ export const screens = {
           <div class="row" style="gap:8px"><div class="chip grow">${ctx.icon('clock')}${ctx.t('quick.late')}</div><div class="chip grow">${ctx.icon('hand')}${ctx.t('quick.stop')}</div></div>
         </div>
       </div>
-      ${bottomNav(ctx, NAV.worker, 'nav.home')}
+      ${bottomNav(ctx, 'worker', 'nav.home')}
     </div>`,
     maps: [{ id: 'map1', center: [30.0650, 31.3335], zoom: 13.6, route: [[30.0745, 31.3205], [30.0700, 31.3290], [30.0596, 31.3392]],
       markers: [{ at: [30.0700, 31.3290], kind: 'bus' }, { at: [30.0596, 31.3392], kind: 'me' }] }],
@@ -122,7 +107,19 @@ export const screens = {
           </div>`).join('')}
         </div>
       </div>
-      ${bottomNav(ctx, NAV.bus, 'nav.home')}
+      ${bottomNav(ctx, 'bus', 'nav.home')}
     </div>`,
   }),
+};
+
+// Order = order in the overview sheets and in Figma.
+export const screens = {
+  'shared-splash': sharedScreens['shared-splash'],
+  'shared-signin': homeScreens['shared-signin'],
+  ...Object.fromEntries(Object.entries(sharedScreens).filter(([k]) => k !== 'shared-splash')),
+  'employee-home': homeScreens['employee-home'],
+  ...Object.fromEntries(Object.entries(driverScreens).filter(([k]) => k.startsWith('employee'))),
+  'busdriver-home': homeScreens['busdriver-home'],
+  ...Object.fromEntries(Object.entries(driverScreens).filter(([k]) => !k.startsWith('employee'))),
+  ...adminScreens,
 };

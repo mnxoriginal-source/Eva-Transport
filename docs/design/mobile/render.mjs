@@ -20,7 +20,8 @@ const leaflet = pathToFileURL(join(web, 'node_modules', 'leaflet', 'dist')).href
 const kitCss = pathToFileURL(join(here, 'kit', 'kit.css')).href;
 
 // Which variants to render. Every screen: dark-en. Key screens also: light-en and dark-ar.
-const KEY = new Set(['shared-signin', 'employee-home', 'busdriver-home']);
+const KEY = new Set(['shared-signin', 'shared-notifications', 'shared-chat', 'employee-home', 'employee-map', 'busdriver-home',
+  'busdriver-workers', 'truckdriver-home', 'truckdriver-delivery-detail', 'admin-dashboard', 'admin-users', 'admin-report-detail']);
 const variantsFor = (id) => KEY.has(id) ? [['dark', 'en'], ['light', 'en'], ['dark', 'ar']] : [['dark', 'en']];
 
 function page(id, theme, lang) {
@@ -28,7 +29,11 @@ function page(id, theme, lang) {
     const e = texts[key]; if (!e) throw new Error(`Missing text "${key}"`);
     return Object.entries(vars).reduce((s, [k, v]) => s.replace(`{${k}}`, v), e[lang]);
   };
-  const ctx = { t, d: (o) => o[lang], icon: (n) => { if (!icons[n]) throw new Error(`Missing icon "${n}"`); return icons[n]; }, lang, theme };
+  const ctx = {
+    t, L: (en, ar) => (lang === 'ar' ? ar : en), d: (o) => o[lang],
+    icon: (n) => { if (!icons[n]) throw new Error(`Missing icon "${n}"`); return icons[n]; },
+    lang, theme, fwd: lang === 'ar' ? 'chevron-left' : 'chevron-right', back: lang === 'ar' ? 'arrow-right' : 'arrow-left',
+  };
   const { html, maps = [] } = screens[id](ctx);
   return `<!doctype html><html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}" class="${theme}"><head><meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -39,17 +44,20 @@ ${html.replaceAll('LOGO', logo)}
 <script>
 const MAPS = ${JSON.stringify(maps)};
 const ICON_BUS = ${JSON.stringify(icons.bus)};
+const ICON_TRUCK = ${JSON.stringify(icons.truck)};
 window.mapsReady = Promise.all(MAPS.map(m => new Promise(res => {
-  const map = L.map(m.id, { zoomControl: false, attributionControl: true, zoomSnap: 0.1 }).setView(m.center, m.zoom);
+  const map = L.map(m.id, { zoomControl: false, attributionControl: true, zoomSnap: 0.1 });
+  if (m.route) {
+    const [t, r, b, l] = m.pad || [40, 40, 48, 40];
+    map.fitBounds(L.latLngBounds(m.route), { paddingTopLeft: [l, t], paddingBottomRight: [r, b] });
+    L.polyline(m.route, { color: '#ffc528', weight: 4, dashArray: '8 8' }).addTo(map);
+  } else map.setView(m.center, m.zoom);
   const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(map);
   tiles.on('load', () => setTimeout(res, 300));
-  if (m.route) {
-    L.polyline(m.route, { color: '#ffc528', weight: 4, dashArray: '8 8' }).addTo(map);
-    map.fitBounds(L.latLngBounds(m.route), { paddingTopLeft: [40, 40], paddingBottomRight: [40, 48] });
-  }
   for (const mk of m.markers || []) {
-    const html = mk.kind === 'bus' ? '<div class="marker bus">' + ICON_BUS + '</div>' : '<div class="marker ' + mk.kind + '"></div>';
-    const size = mk.kind === 'bus' ? 34 : mk.kind === 'me' ? 22 : 16;
+    const html = mk.kind === 'bus' ? '<div class="marker bus">' + ICON_BUS + '</div>'
+      : mk.kind === 'truck' ? '<div class="marker truck">' + ICON_TRUCK + '</div>' : '<div class="marker ' + mk.kind + '"></div>';
+    const size = mk.kind === 'bus' || mk.kind === 'truck' ? 34 : mk.kind === 'me' ? 22 : 18;
     L.marker(mk.at, { icon: L.divIcon({ html, className: '', iconSize: [size, size], iconAnchor: [size / 2, size / 2] }) }).addTo(map);
   }
 })));

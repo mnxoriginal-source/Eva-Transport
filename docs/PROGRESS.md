@@ -9,18 +9,23 @@ phase waits for the owner's "OK" before the next one starts. Talk to the owner i
 |---|---|---|
 | 0 – Requirements check | ✅ Done (2026-11-29) | See "Machine setup" below |
 | 1 – ERD | ✅ Done, waiting for the owner's OK | `docs/ERD.md`, `docs/ERD.png/.svg`, `docs/erd/`, `docs/ERD.dbml` |
-| 2 – Figma | 🟡 In progress – **blocked by the Figma Starter-plan MCP call limit** | Web file done except the documentation layout of the Design System page; mobile file not started (screen list waits for the owner's OK) |
+| 2 – Figma | ✅ Done, waiting for the owner's OK (with Figma limits, see below) | Web file in Figma; **mobile design drawn as HTML → PNG** in `docs/design/mobile` (owner chose this when the Figma Starter plan blocked further MCP calls). Optional later: upload the PNGs to a Figma file "EVA Transport – Mobile" and finish the Design System page layout. |
 | 3 – Flutter app | ⏳ Not started | Will live in `Mobile/eva_mobile` |
 
 ## Next step
 
-**Phase 2 – Figma** is paused: the Figma MCP returned "You've reached the Figma MCP tool call limit on the Starter plan".
-Continue when the limit resets or the owner's Figma plan allows more calls. Then:
+**Phase 3 – Flutter**, after the owner's OK on Phase 2. Start with 3.1 (plan: screens/navigation, folder structure,
+state management, packages) and wait for the OK. Build the UI from `docs/design/mobile` (README there lists all 44 screens and the rules).
+
+Decisions (2026-11-29): the owner did not want to apply for Figma for Education; chose option 1 = draw the mobile design
+outside Figma (HTML → PNG with the same tokens) and upload to Figma later when the limit resets. Approved the 3 samples and the screen list.
+
+Optional Figma follow-up (when the Figma MCP limit resets):
 1. Finish the Design System page layout (the last call failed before running – re-check the page first, nothing should exist named `01 · Colors`):
    sections `00 · Cover`, `01 · Colors` (Dark + Light panels bound to the variables), `02 · Typography`, `03 · Spacing, radius & effects`,
    restyle the `Icons` section (4:160, white background → bg/background), and gather all component sets into a `05 · Components` section
    with a showcase (Input error instance with helper "Enter a valid email address.").
-2. Get the owner's OK on the mobile screen list (below), then create "EVA Transport – Mobile" (390×844 frames).
+2. Create "EVA Transport – Mobile" and upload `docs/design/mobile/png/*.png` into 390×844 frames (one `upload_assets` call per ≤60 images).
 
 ## Phase 2 – Figma (state)
 

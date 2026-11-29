@@ -19,6 +19,9 @@ export const texts = {
   'nav.workers': { en: 'Workers', ar: 'العمال' },
   'nav.reports': { en: 'Reports', ar: 'التقارير' },
   'nav.dashboard': { en: 'Dashboard', ar: 'لوحة التحكم' },
+  'nav.deliveries': { en: 'Deliveries', ar: 'التوصيلات' },
+  'nav.manage': { en: 'Manage', ar: 'الإدارة' },
+  'nav.more': { en: 'More', ar: 'المزيد' },
 
   'greet.morning': { en: 'Good morning, Ahmed', ar: 'صباح الخير يا أحمد' },
   'greet.driver': { en: 'Good morning, Hassan', ar: 'صباح الخير يا حسن' },
@@ -47,7 +50,7 @@ export const texts = {
   'trip.time': { en: '07:00 – 08:15', ar: '07:00 – 08:15' },
   'bus.stops': { en: 'Stops remaining', ar: 'المحطات المتبقية' },
   'bus.progress': { en: 'Route progress', ar: 'تقدم المسار' },
-  'trip.delay': { en: 'Report delay', ar: 'الإبلاغ عن تأخير' },
+  'trip.delay': { en: 'Delay', ar: 'تأخير' },
   'trip.finish': { en: 'Finish trip', ar: 'إنهاء الرحلة' },
   'eta.nextStop': { en: 'Next stop: {stop} · ~{min} min', ar: 'المحطة التالية: {stop} · ~{min} دقيقة' },
   'gps.title': { en: 'Location sharing', ar: 'مشاركة الموقع' },
