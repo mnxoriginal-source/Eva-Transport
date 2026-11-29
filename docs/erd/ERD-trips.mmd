@@ -1,0 +1,107 @@
+---
+title: Trips and GPS tracking
+---
+erDiagram
+  Buses {
+    int Id PK
+    nvarchar(100) PlateNumber UK
+  }
+  BusDrivers {
+    int Id PK
+    nvarchar(100) Name
+  }
+  BusTrips {
+    int Id PK
+    int BusId FK
+    int BusDriverId FK "NULL"
+    datetime2 TripDate
+    datetime2 StartTime
+    datetime2 EndTime
+    datetime2 ActualStartTime "NULL"
+    datetime2 ActualEndTime "NULL"
+    nvarchar(100) RouteName "NULL"
+    nvarchar(200) StartLocationName "NULL"
+    float StartLatitude "NULL"
+    float StartLongitude "NULL"
+    nvarchar(200) DestinationName "NULL"
+    float DestinationLatitude "NULL"
+    float DestinationLongitude "NULL"
+    nvarchar(20) TripStatus
+    nvarchar(300) StatusNote "NULL"
+    bit Status
+    datetime2 CreatedAt
+  }
+  BusTripEmployee {
+    int employeeBusTripsId PK, FK
+    int employeesId PK, FK
+    int PickupOrder
+    nvarchar(20) PickupStatus
+    datetime2 PickedUpAt "NULL"
+  }
+  Employees {
+    int Id PK
+    nvarchar(100) Name
+  }
+  Trucks {
+    int Id PK
+    nvarchar(100) PlateNumber UK
+  }
+  TruckDrivers {
+    int Id PK
+    nvarchar(100) Name
+  }
+  TruckTrips {
+    int Id PK
+    int TruckId FK
+    int TruckDriverId FK "NULL"
+    datetime2 TripDate
+    datetime2 StartTime
+    datetime2 EndTime
+    datetime2 ActualStartTime "NULL"
+    datetime2 ActualEndTime "NULL"
+    nvarchar(500) CargoDescription "NULL"
+    nvarchar(200) OriginName "NULL"
+    float OriginLatitude "NULL"
+    float OriginLongitude "NULL"
+    nvarchar(200) DestinationName "NULL"
+    float DestinationLatitude "NULL"
+    float DestinationLongitude "NULL"
+    nvarchar(20) TripStatus
+    nvarchar(300) StatusNote "NULL"
+    bit Status
+    datetime2 CreatedAt
+  }
+  VehicleLocations {
+    bigint Id PK
+    nvarchar(10) VehicleType
+    int BusId FK "NULL"
+    int TruckId FK "NULL"
+    int BusTripId FK "NULL"
+    int TruckTripId FK "NULL"
+    nvarchar(450) ReportedByUserId FK
+    float Latitude
+    float Longitude
+    float SpeedKmh "NULL"
+    float Heading "NULL"
+    float AccuracyMeters "NULL"
+    datetime2 RecordedAt
+    datetime2 ReceivedAt
+  }
+  AspNetUsers {
+    nvarchar(450) Id PK
+    nvarchar(150) FullName
+  }
+  Buses ||--o{ BusTrips : "runs"
+  BusDrivers |o--o{ BusTrips : "drives"
+  BusTrips ||--o{ BusTripEmployee : "carries"
+  Employees ||--o{ BusTripEmployee : "rides"
+  Trucks ||--o{ TruckTrips : "runs"
+  TruckDrivers |o--o{ TruckTrips : "drives"
+  Buses |o--o{ VehicleLocations : "GPS"
+  Trucks |o--o{ VehicleLocations : "GPS"
+  BusTrips |o--o{ VehicleLocations : "during"
+  TruckTrips |o--o{ VehicleLocations : "during"
+  AspNetUsers ||--o{ VehicleLocations : "sent"
+  Employees |o--o| AspNetUsers : "login"
+  BusDrivers |o--o| AspNetUsers : "login"
+  TruckDrivers |o--o| AspNetUsers : "login"

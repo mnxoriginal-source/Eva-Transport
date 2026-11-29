@@ -1,0 +1,307 @@
+---
+title: EVA Transport – business tables (full)
+---
+erDiagram
+  Companies {
+    int Id PK
+    nvarchar(100) Name UK
+    nvarchar(200) Address
+    nvarchar(20) Phone
+    nvarchar(256) Email "NULL"
+    bit IsActive
+    datetime2 CreatedAt
+  }
+  Employees {
+    int Id PK
+    int CompanyId FK
+    nvarchar(100) Name
+    nvarchar(20) Phone
+    nvarchar(256) Email "NULL"
+    nvarchar(100) Department "NULL"
+    nvarchar(max) PickupLocation
+    float PickupLatitude "NULL"
+    float PickupLongitude "NULL"
+    bit IsActive
+  }
+  Buses {
+    int Id PK
+    int CompanyId FK
+    nvarchar(100) PlateNumber UK
+    nvarchar(100) Model "NULL"
+    int Capacity
+    bit Status
+    float LastLatitude "NULL"
+    float LastLongitude "NULL"
+    float LastHeading "NULL"
+    float LastSpeedKmh "NULL"
+    datetime2 LastLocationAt "NULL"
+  }
+  BusDrivers {
+    int Id PK
+    int CompanyId FK
+    nvarchar(100) Name
+    nvarchar(20) Phone
+    nvarchar(256) Email "NULL"
+    nvarchar(100) LicenseNumber UK
+    nvarchar(50) Type
+    bit Status
+  }
+  BusBusDriver {
+    int busDriversId PK, FK
+    int busesId PK, FK
+  }
+  BusReports {
+    int Id PK
+    int BusId FK
+    int ReportId FK "NULL"
+    nvarchar(450) CreatedByUserId FK "NULL"
+    datetime2 RequestDate
+    nvarchar(1000) IssueDescription "NULL"
+    nvarchar(20) Priority
+    nvarchar(20) MaintenanceStatus
+    nvarchar(1000) ResolutionNotes "NULL"
+    datetime2 CompletedAt "NULL"
+    bit Status
+  }
+  Trucks {
+    int Id PK
+    int CompanyId FK
+    nvarchar(100) PlateNumber UK
+    nvarchar(100) Model "NULL"
+    int Capacity
+    bit Status
+    float LastLatitude "NULL"
+    float LastLongitude "NULL"
+    float LastHeading "NULL"
+    float LastSpeedKmh "NULL"
+    datetime2 LastLocationAt "NULL"
+  }
+  TruckDrivers {
+    int Id PK
+    int CompanyId FK
+    nvarchar(100) Name
+    nvarchar(20) Phone
+    nvarchar(256) Email "NULL"
+    nvarchar(100) LicenseNumber UK
+    nvarchar(50) Type
+    bit Status
+  }
+  TruckTruckDriver {
+    int truckDriversId PK, FK
+    int trucksId PK, FK
+  }
+  TruckReports {
+    int Id PK
+    int TruckId FK
+    int ReportId FK "NULL"
+    nvarchar(450) CreatedByUserId FK "NULL"
+    datetime2 RequestDate
+    nvarchar(1000) IssueDescription "NULL"
+    nvarchar(20) Priority
+    nvarchar(20) MaintenanceStatus
+    nvarchar(1000) ResolutionNotes "NULL"
+    datetime2 CompletedAt "NULL"
+    bit Status
+  }
+  BusTrips {
+    int Id PK
+    int BusId FK
+    int BusDriverId FK "NULL"
+    datetime2 TripDate
+    datetime2 StartTime
+    datetime2 EndTime
+    datetime2 ActualStartTime "NULL"
+    datetime2 ActualEndTime "NULL"
+    nvarchar(100) RouteName "NULL"
+    nvarchar(200) StartLocationName "NULL"
+    float StartLatitude "NULL"
+    float StartLongitude "NULL"
+    nvarchar(200) DestinationName "NULL"
+    float DestinationLatitude "NULL"
+    float DestinationLongitude "NULL"
+    nvarchar(20) TripStatus
+    nvarchar(300) StatusNote "NULL"
+    bit Status
+    datetime2 CreatedAt
+  }
+  BusTripEmployee {
+    int employeeBusTripsId PK, FK
+    int employeesId PK, FK
+    int PickupOrder
+    nvarchar(20) PickupStatus
+    datetime2 PickedUpAt "NULL"
+  }
+  TruckTrips {
+    int Id PK
+    int TruckId FK
+    int TruckDriverId FK "NULL"
+    datetime2 TripDate
+    datetime2 StartTime
+    datetime2 EndTime
+    datetime2 ActualStartTime "NULL"
+    datetime2 ActualEndTime "NULL"
+    nvarchar(500) CargoDescription "NULL"
+    nvarchar(200) OriginName "NULL"
+    float OriginLatitude "NULL"
+    float OriginLongitude "NULL"
+    nvarchar(200) DestinationName "NULL"
+    float DestinationLatitude "NULL"
+    float DestinationLongitude "NULL"
+    nvarchar(20) TripStatus
+    nvarchar(300) StatusNote "NULL"
+    bit Status
+    datetime2 CreatedAt
+  }
+  VehicleLocations {
+    bigint Id PK
+    nvarchar(10) VehicleType
+    int BusId FK "NULL"
+    int TruckId FK "NULL"
+    int BusTripId FK "NULL"
+    int TruckTripId FK "NULL"
+    nvarchar(450) ReportedByUserId FK
+    float Latitude
+    float Longitude
+    float SpeedKmh "NULL"
+    float Heading "NULL"
+    float AccuracyMeters "NULL"
+    datetime2 RecordedAt
+    datetime2 ReceivedAt
+  }
+  Reports {
+    int Id PK
+    int CompanyId FK
+    nvarchar(450) CreatedByUserId FK
+    nvarchar(450) AssignedToUserId FK "NULL"
+    nvarchar(30) Type
+    nvarchar(150) Title
+    nvarchar(4000) Description
+    nvarchar(20) Priority
+    nvarchar(20) Status
+    int BusId FK "NULL"
+    int TruckId FK "NULL"
+    int BusTripId FK "NULL"
+    int TruckTripId FK "NULL"
+    float Latitude "NULL"
+    float Longitude "NULL"
+    nvarchar(4000) ResolutionDetails "NULL"
+    datetime2 CreatedAt
+    datetime2 UpdatedAt "NULL"
+    datetime2 ResolvedAt "NULL"
+    datetime2 ClosedAt "NULL"
+  }
+  Attachments {
+    int Id PK
+    int ReportId FK
+    nvarchar(450) UploadedByUserId FK
+    nvarchar(255) OriginalFileName
+    nvarchar(100) StoredFileName UK
+    nvarchar(100) ContentType
+    bigint SizeBytes
+    datetime2 CreatedAt
+  }
+  ReportHistory {
+    bigint Id PK
+    int ReportId FK
+    nvarchar(450) ChangedByUserId FK
+    nvarchar(50) Action
+    nvarchar(20) FromStatus "NULL"
+    nvarchar(20) ToStatus "NULL"
+    nvarchar(2000) Note "NULL"
+    datetime2 CreatedAt
+  }
+  Conversations {
+    int Id PK
+    int CompanyId FK "NULL"
+    nvarchar(450) CreatedByUserId FK
+    nvarchar(150) Title "NULL"
+    bit IsGroup
+    datetime2 CreatedAt
+    datetime2 LastMessageAt "NULL"
+  }
+  ConversationParticipants {
+    int ConversationId PK, FK
+    nvarchar(450) UserId PK, FK
+    datetime2 JoinedAt
+    datetime2 LastReadAt "NULL"
+  }
+  Messages {
+    bigint Id PK
+    int ConversationId FK
+    nvarchar(450) SenderUserId FK
+    nvarchar(2000) Content
+    datetime2 SentAt
+  }
+  Notifications {
+    bigint Id PK
+    nvarchar(450) UserId FK
+    nvarchar(30) Type
+    nvarchar(150) Title
+    nvarchar(1000) Message
+    nvarchar(60) TextKey "NULL"
+    nvarchar(2000) TextArgs "NULL"
+    nvarchar(300) Link "NULL"
+    nvarchar(50) EntityType "NULL"
+    nvarchar(50) EntityId "NULL"
+    bit IsRead
+    datetime2 ReadAt "NULL"
+    datetime2 CreatedAt
+  }
+  AspNetUsers {
+    nvarchar(450) Id PK
+    nvarchar(150) FullName
+    nvarchar(256) Email "NULL"
+    int CompanyId FK "NULL"
+    int EmployeeId FK, UK "NULL"
+    int BusDriverId FK, UK "NULL"
+    int TruckDriverId FK, UK "NULL"
+    bit IsActive
+  }
+  Companies ||--o{ Employees : "employs"
+  Companies ||--o{ Buses : "owns"
+  Companies ||--o{ BusDrivers : "employs"
+  Companies ||--o{ Trucks : "owns"
+  Companies ||--o{ TruckDrivers : "employs"
+  Buses ||--o{ BusBusDriver : "assigned"
+  BusDrivers ||--o{ BusBusDriver : "drives"
+  Trucks ||--o{ TruckTruckDriver : "assigned"
+  TruckDrivers ||--o{ TruckTruckDriver : "drives"
+  Buses ||--o{ BusReports : "maintenance"
+  Trucks ||--o{ TruckReports : "maintenance"
+  Reports |o--o{ BusReports : "opened"
+  Reports |o--o{ TruckReports : "opened"
+  AspNetUsers |o--o{ BusReports : "requested"
+  AspNetUsers |o--o{ TruckReports : "requested"
+  Buses ||--o{ BusTrips : "runs"
+  BusDrivers |o--o{ BusTrips : "drives"
+  BusTrips ||--o{ BusTripEmployee : "carries"
+  Employees ||--o{ BusTripEmployee : "rides"
+  Trucks ||--o{ TruckTrips : "runs"
+  TruckDrivers |o--o{ TruckTrips : "drives"
+  Buses |o--o{ VehicleLocations : "GPS"
+  Trucks |o--o{ VehicleLocations : "GPS"
+  BusTrips |o--o{ VehicleLocations : "during"
+  TruckTrips |o--o{ VehicleLocations : "during"
+  AspNetUsers ||--o{ VehicleLocations : "sent"
+  Companies ||--o{ Reports : "has"
+  AspNetUsers ||--o{ Reports : "creates"
+  AspNetUsers |o--o{ Reports : "handles"
+  Buses |o--o{ Reports : "about"
+  Trucks |o--o{ Reports : "about"
+  BusTrips |o--o{ Reports : "about"
+  TruckTrips |o--o{ Reports : "about"
+  Reports ||--o{ Attachments : "has"
+  AspNetUsers ||--o{ Attachments : "uploads"
+  Reports ||--o{ ReportHistory : "history"
+  AspNetUsers ||--o{ ReportHistory : "writes"
+  Companies |o--o{ Conversations : "scope"
+  AspNetUsers ||--o{ Conversations : "starts"
+  Conversations ||--o{ ConversationParticipants : "members"
+  AspNetUsers ||--o{ ConversationParticipants : "joins"
+  Conversations ||--o{ Messages : "contains"
+  AspNetUsers ||--o{ Messages : "sends"
+  AspNetUsers ||--o{ Notifications : "receives"
+  Companies |o--o{ AspNetUsers : "accounts"
+  Employees |o--o| AspNetUsers : "login"
+  BusDrivers |o--o| AspNetUsers : "login"
+  TruckDrivers |o--o| AspNetUsers : "login"

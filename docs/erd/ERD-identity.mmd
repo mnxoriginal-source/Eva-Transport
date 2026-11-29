@@ -1,0 +1,116 @@
+---
+title: Identity – accounts, roles, sessions
+---
+erDiagram
+  AspNetUsers {
+    nvarchar(450) Id PK
+    nvarchar(150) FullName
+    nvarchar(256) Email "NULL"
+    int CompanyId FK "NULL"
+    int EmployeeId FK, UK "NULL"
+    int BusDriverId FK, UK "NULL"
+    int TruckDriverId FK, UK "NULL"
+    bit IsActive
+    nvarchar(256) UserName "NULL"
+    nvarchar(256) NormalizedUserName UK "NULL"
+    nvarchar(256) NormalizedEmail "NULL"
+    bit EmailConfirmed
+    nvarchar(max) PasswordHash "NULL"
+    nvarchar(max) SecurityStamp "NULL"
+    nvarchar(max) ConcurrencyStamp "NULL"
+    nvarchar(max) PhoneNumber "NULL"
+    bit PhoneNumberConfirmed
+    bit TwoFactorEnabled
+    datetimeoffset LockoutEnd "NULL"
+    bit LockoutEnabled
+    int AccessFailedCount
+    datetime2 CreatedAt
+    datetime2 LastLoginAt "NULL"
+  }
+  AspNetRoles {
+    nvarchar(450) Id PK
+    nvarchar(256) Name "NULL"
+    nvarchar(256) NormalizedName UK "NULL"
+    nvarchar(max) ConcurrencyStamp "NULL"
+  }
+  AspNetUserRoles {
+    nvarchar(450) UserId PK, FK
+    nvarchar(450) RoleId PK, FK
+  }
+  AspNetUserClaims {
+    int Id PK
+    nvarchar(450) UserId FK
+    nvarchar(max) ClaimType "NULL"
+    nvarchar(max) ClaimValue "NULL"
+  }
+  AspNetRoleClaims {
+    int Id PK
+    nvarchar(450) RoleId FK
+    nvarchar(max) ClaimType "NULL"
+    nvarchar(max) ClaimValue "NULL"
+  }
+  AspNetUserLogins {
+    nvarchar(450) LoginProvider PK
+    nvarchar(450) ProviderKey PK
+    nvarchar(max) ProviderDisplayName "NULL"
+    nvarchar(450) UserId FK
+  }
+  AspNetUserTokens {
+    nvarchar(450) UserId PK, FK
+    nvarchar(450) LoginProvider PK
+    nvarchar(450) Name PK
+    nvarchar(max) Value "NULL"
+  }
+  RefreshTokens {
+    int Id PK
+    nvarchar(450) UserId FK
+    nvarchar(128) TokenHash UK
+    datetime2 CreatedAt
+    nvarchar(64) CreatedByIp "NULL"
+    datetime2 ExpiresAt
+    datetime2 RevokedAt "NULL"
+    nvarchar(100) RevokedReason "NULL"
+    nvarchar(128) ReplacedByTokenHash "NULL"
+  }
+  AccountInvitations {
+    int Id PK
+    nvarchar(450) UserId FK
+    nvarchar(450) CreatedByUserId FK "NULL"
+    nvarchar(128) TokenHash UK
+    datetime2 CreatedAt
+    datetime2 ExpiresAt
+    datetime2 AcceptedAt "NULL"
+    datetime2 RevokedAt "NULL"
+  }
+  Companies {
+    int Id PK
+    nvarchar(100) Name UK
+  }
+  Employees {
+    int Id PK
+    nvarchar(100) Name
+  }
+  BusDrivers {
+    int Id PK
+    nvarchar(100) Name
+  }
+  TruckDrivers {
+    int Id PK
+    nvarchar(100) Name
+  }
+  Companies ||--o{ Employees : "employs"
+  Companies ||--o{ BusDrivers : "employs"
+  Companies ||--o{ TruckDrivers : "employs"
+  Companies |o--o{ AspNetUsers : "accounts"
+  Employees |o--o| AspNetUsers : "login"
+  BusDrivers |o--o| AspNetUsers : "login"
+  TruckDrivers |o--o| AspNetUsers : "login"
+  AspNetUsers ||--o{ AspNetUserRoles : "has"
+  AspNetRoles ||--o{ AspNetUserRoles : "given"
+  AspNetUsers ||--o{ AspNetUserClaims : "has"
+  AspNetRoles ||--o{ AspNetRoleClaims : "has"
+  AspNetUsers ||--o{ AspNetUserLogins : "has"
+  AspNetUsers ||--o{ AspNetUserTokens : "has"
+  AspNetUsers ||--o{ RefreshTokens : "sessions"
+  AspNetUsers ||--o{ AccountInvitations : "invited"
+  AspNetUsers |o--o{ AccountInvitations : "created"

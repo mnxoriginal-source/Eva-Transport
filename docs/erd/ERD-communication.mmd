@@ -1,0 +1,130 @@
+---
+title: Communication – reports, messages, notifications
+---
+erDiagram
+  Reports {
+    int Id PK
+    int CompanyId FK
+    nvarchar(450) CreatedByUserId FK
+    nvarchar(450) AssignedToUserId FK "NULL"
+    nvarchar(30) Type
+    nvarchar(150) Title
+    nvarchar(4000) Description
+    nvarchar(20) Priority
+    nvarchar(20) Status
+    int BusId FK "NULL"
+    int TruckId FK "NULL"
+    int BusTripId FK "NULL"
+    int TruckTripId FK "NULL"
+    float Latitude "NULL"
+    float Longitude "NULL"
+    nvarchar(4000) ResolutionDetails "NULL"
+    datetime2 CreatedAt
+    datetime2 UpdatedAt "NULL"
+    datetime2 ResolvedAt "NULL"
+    datetime2 ClosedAt "NULL"
+  }
+  Attachments {
+    int Id PK
+    int ReportId FK
+    nvarchar(450) UploadedByUserId FK
+    nvarchar(255) OriginalFileName
+    nvarchar(100) StoredFileName UK
+    nvarchar(100) ContentType
+    bigint SizeBytes
+    datetime2 CreatedAt
+  }
+  ReportHistory {
+    bigint Id PK
+    int ReportId FK
+    nvarchar(450) ChangedByUserId FK
+    nvarchar(50) Action
+    nvarchar(20) FromStatus "NULL"
+    nvarchar(20) ToStatus "NULL"
+    nvarchar(2000) Note "NULL"
+    datetime2 CreatedAt
+  }
+  Conversations {
+    int Id PK
+    int CompanyId FK "NULL"
+    nvarchar(450) CreatedByUserId FK
+    nvarchar(150) Title "NULL"
+    bit IsGroup
+    datetime2 CreatedAt
+    datetime2 LastMessageAt "NULL"
+  }
+  ConversationParticipants {
+    int ConversationId PK, FK
+    nvarchar(450) UserId PK, FK
+    datetime2 JoinedAt
+    datetime2 LastReadAt "NULL"
+  }
+  Messages {
+    bigint Id PK
+    int ConversationId FK
+    nvarchar(450) SenderUserId FK
+    nvarchar(2000) Content
+    datetime2 SentAt
+  }
+  Notifications {
+    bigint Id PK
+    nvarchar(450) UserId FK
+    nvarchar(30) Type
+    nvarchar(150) Title
+    nvarchar(1000) Message
+    nvarchar(60) TextKey "NULL"
+    nvarchar(2000) TextArgs "NULL"
+    nvarchar(300) Link "NULL"
+    nvarchar(50) EntityType "NULL"
+    nvarchar(50) EntityId "NULL"
+    bit IsRead
+    datetime2 ReadAt "NULL"
+    datetime2 CreatedAt
+  }
+  AspNetUsers {
+    nvarchar(450) Id PK
+    nvarchar(150) FullName
+  }
+  Companies {
+    int Id PK
+    nvarchar(100) Name UK
+  }
+  Buses {
+    int Id PK
+    nvarchar(100) PlateNumber UK
+  }
+  Trucks {
+    int Id PK
+    nvarchar(100) PlateNumber UK
+  }
+  BusTrips {
+    int Id PK
+    nvarchar(20) TripStatus
+  }
+  TruckTrips {
+    int Id PK
+    nvarchar(20) TripStatus
+  }
+  Companies ||--o{ Buses : "owns"
+  Companies ||--o{ Trucks : "owns"
+  Buses ||--o{ BusTrips : "runs"
+  Trucks ||--o{ TruckTrips : "runs"
+  Companies ||--o{ Reports : "has"
+  AspNetUsers ||--o{ Reports : "creates"
+  AspNetUsers |o--o{ Reports : "handles"
+  Buses |o--o{ Reports : "about"
+  Trucks |o--o{ Reports : "about"
+  BusTrips |o--o{ Reports : "about"
+  TruckTrips |o--o{ Reports : "about"
+  Reports ||--o{ Attachments : "has"
+  AspNetUsers ||--o{ Attachments : "uploads"
+  Reports ||--o{ ReportHistory : "history"
+  AspNetUsers ||--o{ ReportHistory : "writes"
+  Companies |o--o{ Conversations : "scope"
+  AspNetUsers ||--o{ Conversations : "starts"
+  Conversations ||--o{ ConversationParticipants : "members"
+  AspNetUsers ||--o{ ConversationParticipants : "joins"
+  Conversations ||--o{ Messages : "contains"
+  AspNetUsers ||--o{ Messages : "sends"
+  AspNetUsers ||--o{ Notifications : "receives"
+  Companies |o--o{ AspNetUsers : "accounts"

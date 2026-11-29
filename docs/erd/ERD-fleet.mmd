@@ -1,0 +1,137 @@
+---
+title: Fleet – companies, people, vehicles, maintenance
+---
+erDiagram
+  Companies {
+    int Id PK
+    nvarchar(100) Name UK
+    nvarchar(200) Address
+    nvarchar(20) Phone
+    nvarchar(256) Email "NULL"
+    bit IsActive
+    datetime2 CreatedAt
+  }
+  Employees {
+    int Id PK
+    int CompanyId FK
+    nvarchar(100) Name
+    nvarchar(20) Phone
+    nvarchar(256) Email "NULL"
+    nvarchar(100) Department "NULL"
+    nvarchar(max) PickupLocation
+    float PickupLatitude "NULL"
+    float PickupLongitude "NULL"
+    bit IsActive
+  }
+  Buses {
+    int Id PK
+    int CompanyId FK
+    nvarchar(100) PlateNumber UK
+    nvarchar(100) Model "NULL"
+    int Capacity
+    bit Status
+    float LastLatitude "NULL"
+    float LastLongitude "NULL"
+    float LastHeading "NULL"
+    float LastSpeedKmh "NULL"
+    datetime2 LastLocationAt "NULL"
+  }
+  BusDrivers {
+    int Id PK
+    int CompanyId FK
+    nvarchar(100) Name
+    nvarchar(20) Phone
+    nvarchar(256) Email "NULL"
+    nvarchar(100) LicenseNumber UK
+    nvarchar(50) Type
+    bit Status
+  }
+  BusBusDriver {
+    int busDriversId PK, FK
+    int busesId PK, FK
+  }
+  BusReports {
+    int Id PK
+    int BusId FK
+    int ReportId FK "NULL"
+    nvarchar(450) CreatedByUserId FK "NULL"
+    datetime2 RequestDate
+    nvarchar(1000) IssueDescription "NULL"
+    nvarchar(20) Priority
+    nvarchar(20) MaintenanceStatus
+    nvarchar(1000) ResolutionNotes "NULL"
+    datetime2 CompletedAt "NULL"
+    bit Status
+  }
+  Trucks {
+    int Id PK
+    int CompanyId FK
+    nvarchar(100) PlateNumber UK
+    nvarchar(100) Model "NULL"
+    int Capacity
+    bit Status
+    float LastLatitude "NULL"
+    float LastLongitude "NULL"
+    float LastHeading "NULL"
+    float LastSpeedKmh "NULL"
+    datetime2 LastLocationAt "NULL"
+  }
+  TruckDrivers {
+    int Id PK
+    int CompanyId FK
+    nvarchar(100) Name
+    nvarchar(20) Phone
+    nvarchar(256) Email "NULL"
+    nvarchar(100) LicenseNumber UK
+    nvarchar(50) Type
+    bit Status
+  }
+  TruckTruckDriver {
+    int truckDriversId PK, FK
+    int trucksId PK, FK
+  }
+  TruckReports {
+    int Id PK
+    int TruckId FK
+    int ReportId FK "NULL"
+    nvarchar(450) CreatedByUserId FK "NULL"
+    datetime2 RequestDate
+    nvarchar(1000) IssueDescription "NULL"
+    nvarchar(20) Priority
+    nvarchar(20) MaintenanceStatus
+    nvarchar(1000) ResolutionNotes "NULL"
+    datetime2 CompletedAt "NULL"
+    bit Status
+  }
+  Reports {
+    int Id PK
+    nvarchar(150) Title
+  }
+  AspNetUsers {
+    nvarchar(450) Id PK
+    nvarchar(150) FullName
+  }
+  Companies ||--o{ Employees : "employs"
+  Companies ||--o{ Buses : "owns"
+  Companies ||--o{ BusDrivers : "employs"
+  Companies ||--o{ Trucks : "owns"
+  Companies ||--o{ TruckDrivers : "employs"
+  Buses ||--o{ BusBusDriver : "assigned"
+  BusDrivers ||--o{ BusBusDriver : "drives"
+  Trucks ||--o{ TruckTruckDriver : "assigned"
+  TruckDrivers ||--o{ TruckTruckDriver : "drives"
+  Buses ||--o{ BusReports : "maintenance"
+  Trucks ||--o{ TruckReports : "maintenance"
+  Reports |o--o{ BusReports : "opened"
+  Reports |o--o{ TruckReports : "opened"
+  AspNetUsers |o--o{ BusReports : "requested"
+  AspNetUsers |o--o{ TruckReports : "requested"
+  Companies ||--o{ Reports : "has"
+  AspNetUsers ||--o{ Reports : "creates"
+  AspNetUsers |o--o{ Reports : "handles"
+  Buses |o--o{ Reports : "about"
+  Trucks |o--o{ Reports : "about"
+  Companies |o--o{ AspNetUsers : "accounts"
+  Employees |o--o| AspNetUsers : "login"
+  BusDrivers |o--o| AspNetUsers : "login"
+  TruckDrivers |o--o| AspNetUsers : "login"
