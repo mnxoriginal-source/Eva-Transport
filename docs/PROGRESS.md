@@ -9,16 +9,59 @@ phase waits for the owner's "OK" before the next one starts. Talk to the owner i
 |---|---|---|
 | 0 – Requirements check | ✅ Done (2026-11-29) | See "Machine setup" below |
 | 1 – ERD | ✅ Done, waiting for the owner's OK | `docs/ERD.md`, `docs/ERD.png/.svg`, `docs/erd/`, `docs/ERD.dbml` |
-| 2 – Figma | ⏳ Not started | Needs the Figma MCP sign-in first (see below) |
+| 2 – Figma | 🟡 In progress – **blocked by the Figma Starter-plan MCP call limit** | Web file done except the documentation layout of the Design System page; mobile file not started (screen list waits for the owner's OK) |
 | 3 – Flutter app | ⏳ Not started | Will live in `Mobile/eva_mobile` |
 
 ## Next step
 
-**Phase 2 – Figma.** Before starting:
-1. The owner signs in to Figma: in the Claude Code message box type `/mcp` → `plugin:figma:figma` → **Authenticate** → sign in → **Allow**.
-2. Check that the Figma tools are available (a ToolSearch for "figma" must return tools such as `use_figma` / `create_new_file`).
-3. Then follow Phase 2 of the master prompt: web screens → Figma file "EVA Transport – Web" (one page per role, EN + AR),
-   a "Design System" page, then the mobile screen list for approval **before** drawing the file "EVA Transport – Mobile".
+**Phase 2 – Figma** is paused: the Figma MCP returned "You've reached the Figma MCP tool call limit on the Starter plan".
+Continue when the limit resets or the owner's Figma plan allows more calls. Then:
+1. Finish the Design System page layout (the last call failed before running – re-check the page first, nothing should exist named `01 · Colors`):
+   sections `00 · Cover`, `01 · Colors` (Dark + Light panels bound to the variables), `02 · Typography`, `03 · Spacing, radius & effects`,
+   restyle the `Icons` section (4:160, white background → bg/background), and gather all component sets into a `05 · Components` section
+   with a showcase (Input error instance with helper "Enter a valid email address.").
+2. Get the owner's OK on the mobile screen list (below), then create "EVA Transport – Mobile" (390×844 frames).
+
+## Phase 2 – Figma (state)
+
+Figma connection: the **Figma connector** in the Claude app (tools `mcp__8e460424-…__use_figma` etc.). The plugin
+`plugin:figma:figma` never authenticated; the connector did. Account team: "Mina samih's team" (`team::1471581472378315343`,
+Starter plan → max 3 pages per file, 1 mode per variable collection, limited MCP calls).
+
+**File "EVA Transport – Web"** – https://www.figma.com/design/wBaddUy3isZeAeke4CN72W
+
+| Page | Content |
+|---|---|
+| `Design System` (0:1) | Variables, styles, 32 icon components, component sets (below). Documentation layout not finished. |
+| `Web – Public & Admin` (1:2) | Sections: Public EN (landing, 3 role intros, sign in, change password), Public AR, Admin EN (14 tabs + profile), Admin AR (dashboard, map, messages) |
+| `Web – Drivers & Employee` (1:3) | Sections: Bus driver EN (6 tabs) / AR (3), Truck driver EN (5) / AR (3), Employee EN (5) / AR (3) |
+
+- 52 real screenshots, 1440×900 (public pages full height), dark theme (the site always opens dark), captured from the running
+  web app on the **dev database** with headless Chrome (`puppeteer-core`). The change-password screen was captured by rewriting
+  `mustChangePassword` to `true` in the browser only (CDP) – no database change.
+- Decision (owner: "choose what you think is best"): Starter plan allows 3 pages, so roles are **sections** on 2 pages instead of one page per role.
+- The Figma tool that imports a web page as editable layers (`generate_figma_design`) is not available on this plan, so the web file
+  documents the real UI as screenshots; the editable work is the Design System and the Mobile file.
+
+**Variables** (Starter: 1 mode per collection → Dark and Light are two collections with identical names):
+`Color – Dark` (VariableCollectionId:3:3, 25 vars, VariableID:3:4…3:28), `Color – Light` (3:29, 25 vars, 3:30…3:54),
+`Spacing` (3:55: spacing/1,2,3,4,5,6,8,12 = 4…48 px), `Radius` (3:64: sm 8, md 10, lg 12, 2xl 16, full). Scopes and WEB code syntax set (`hsl(var(--primary))` …).
+**Text styles:** Heading/Display, H1, H2, H3, Stat/Value (Space Grotesk); Body/Large, Default, Small, Label/Default, Small, Caps (Inter).
+**Effect styles:** Glow/Primary, Elevation/Card.
+**Components:** `Icon/*` ×32 (lucide-react SVGs from node_modules), `Button` set 5:52 (Primary/Secondary/Outline/Ghost/Destructive × Default/Disabled;
+props Label, Show icon, Icon), `Badge` 5:63 (Success/Warning/Destructive/Primary/Muted), `Sidebar item` 5:74 (Default/Active),
+`Input` 6:58 (Default/Focus/Error/Disabled), `Select` 6:80 (Closed/Open), `Stat card` 6:81, `Table/Header row` 6:92, `Table/Row` 6:98, `Table` 6:112, `Dialog` 6:162.
+All fills/strokes/text colours bound to `Color – Dark`; padding/gap/radius bound to Spacing/Radius.
+Gotcha learned: after `setBoundVariableForPaint`, set the paint `opacity` in a later step (or on the existing paint) – in the same
+creation call the opacity was dropped; and pass the resolved colour as the base colour, otherwise instances can render black.
+
+Bug noticed (not fixed, reported to the owner): some activity-feed items show the raw status `InProgress` instead of the translated "In progress".
+
+**Mobile screen list (proposed, waiting for the owner's OK)** – see the chat / `docs/PROGRESS.md` history; summary:
+Shared (splash, sign in, change password, profile, settings, notifications, conversations, chat, states) · Employee (home, live map + ETA,
+report sheet) · Bus driver (home + trip actions + GPS sharing, trip/delay sheet, route map, pickup list, breakdown sheet, location permission)
+· Truck driver (deliveries, delivery detail, route map, breakdown) · Admin (dashboard, live map, manage hub + 7 searchable lists with
+detail/edit sheets, reports + detail, analytics).
 
 ## Phase 1 – ERD (what was made)
 
