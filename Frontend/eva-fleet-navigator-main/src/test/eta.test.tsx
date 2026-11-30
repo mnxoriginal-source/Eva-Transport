@@ -59,8 +59,22 @@ describe("bus driver: ETA to the next stop", () => {
     expect(screen.getByTestId("next-stop-eta")).toHaveTextContent("Next stop: Nour · Ahmed Tayseer St · ~4 min");
     rerender(<LanguageProvider><NextStopEta eta={eta({ status: "WaitingForGps" }, null)} /></LanguageProvider>);
     expect(screen.getByTestId("next-stop-eta")).toHaveTextContent("Next stop: Nour · Ahmed Tayseer St · Waiting for GPS");
-    rerender(<LanguageProvider><NextStopEta eta={eta({ nextStopEmployeeId: null })} /></LanguageProvider>);
+    const done = eta({ nextStopEmployeeId: null });
+    done.stops[0].pickupStatus = "PickedUp";
+    rerender(<LanguageProvider><NextStopEta eta={done} /></LanguageProvider>);
     expect(screen.getByTestId("next-stop-eta")).toHaveTextContent("All pickups done");
+  });
+  it("with no GPS fix yet (server names no next stop) shows the first waiting worker, not 'All pickups done'", () => {
+    const noFix = eta({ status: "WaitingForGps", lastFixAt: null, speedKmh: null, nextStopEmployeeId: null }, null);
+    noFix.stops = [
+      { employeeId: 12, name: "Ahmed", pickupLocation: "Makram Ebeid St", pickupStatus: "Waiting", order: 2, distanceMeters: null, etaSeconds: null },
+      { employeeId: 10, name: "Mona", pickupLocation: "Abbas El Akkad St", pickupStatus: "PickedUp", order: 0, distanceMeters: null, etaSeconds: null },
+      { employeeId: 11, name: "Nour", pickupLocation: "Ahmed Tayseer St", pickupStatus: "Waiting", order: 1, distanceMeters: null, etaSeconds: null },
+    ];
+    wrap(<NextStopEta eta={noFix} />);
+    const banner = screen.getByTestId("next-stop-eta");
+    expect(banner).toHaveTextContent("Next stop: Nour · Ahmed Tayseer St · Waiting for GPS");
+    expect(banner).not.toHaveTextContent("All pickups done");
   });
 });
 

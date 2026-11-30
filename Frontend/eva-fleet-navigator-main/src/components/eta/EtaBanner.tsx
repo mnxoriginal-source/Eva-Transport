@@ -25,7 +25,10 @@ export const WorkerEta = ({ eta, employeeId, compact = false }: { eta: TripEtaDt
 export const NextStopEta = ({ eta }: { eta: TripEtaDto | undefined }) => {
   const { t } = useLanguage();
   if (!eta || eta.status === "NotRunning") return null;
-  const next = eta.stops.find((s) => s.employeeId === eta.nextStopEmployeeId);
+  // Without a fresh GPS fix the server names no next stop; fall back to the first worker still waiting,
+  // so "All pickups done" only shows when nobody is waiting.
+  const firstWaiting = eta.stops.filter((s) => s.pickupStatus === "Waiting").sort((a, b) => a.order - b.order)[0];
+  const next = eta.stops.find((s) => s.employeeId === eta.nextStopEmployeeId) ?? firstWaiting;
   const text = !next ? t("eta.allPickedUp")
     : eta.status === "Ok" && next.etaSeconds !== null
       ? t("eta.nextStop").replace("{stop}", `${next.name} · ${next.pickupLocation}`).replace("{min}", String(etaMinutes(next.etaSeconds)))
