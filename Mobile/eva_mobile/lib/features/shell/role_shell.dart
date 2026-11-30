@@ -7,6 +7,7 @@ import '../../core/auth/session.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/eva_widgets.dart';
+import '../messages/data/messages_repository.dart';
 import '../notifications/data/notifications_repository.dart';
 
 /// One bottom-navigation tab.
@@ -62,14 +63,22 @@ class RoleShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translationsProvider).t;
     final tabs = roleTabs[role]!;
+    // Unread counts on the Messages and Alerts tabs (live: refreshed by SignalR events).
+    final unreadMessages = ref.watch(unreadMessagesProvider).value ?? 0;
+    final unreadAlerts = role == AppRole.employee ? ref.watch(unreadNotificationsProvider).value ?? 0 : 0;
+    int countFor(TabSpec tab) => tab.path.endsWith('/messages') ? unreadMessages : (tab.path.endsWith('/alerts') ? unreadAlerts : 0);
+    Widget icon(TabSpec tab, IconData data) {
+      final n = countFor(tab);
+      return Badge(key: Key('badge-${tab.path}'), isLabelVisible: n > 0, label: Text(n > 99 ? '99+' : '$n'), child: Icon(data));
+    }
+
     return Scaffold(
       body: shell,
       bottomNavigationBar: NavigationBar(
         selectedIndex: shell.currentIndex,
         onDestinationSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
         destinations: [
-          for (final tab in tabs)
-            NavigationDestination(icon: Icon(tab.icon), selectedIcon: Icon(tab.selectedIcon), label: t(tab.labelKey)),
+          for (final tab in tabs) NavigationDestination(icon: icon(tab, tab.icon), selectedIcon: icon(tab, tab.selectedIcon), label: t(tab.labelKey)),
         ],
       ),
     );

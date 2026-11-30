@@ -45,7 +45,7 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
           await ref.read(conversationsProvider.future).catchError((_) => <Conversation>[]);
         },
         child: switch (list) {
-          AsyncData(:final value) => _list(context, tr, me, value),
+          AsyncValue(:final value?) => _list(context, tr, me, value),
           AsyncError(:final error) => ListView(children: [SizedBox(height: 420, child: ErrorRetryView(error: error, onRetry: () => ref.invalidate(conversationsProvider)))]),
           _ => StateView.loading(),
         },
@@ -165,7 +165,7 @@ class _ContactPickerState extends ConsumerState<_ContactPicker> {
             Expanded(
               child: switch (contacts) {
                 AsyncData(:final value) when value.isEmpty => StateView.empty(title: tr.t('common.empty')),
-                AsyncData(:final value) => ListView.separated(
+                AsyncValue(:final value?) => ListView.separated(
                     itemCount: value.length,
                     separatorBuilder: (_, _) => const Divider(),
                     itemBuilder: (_, i) => ListTile(

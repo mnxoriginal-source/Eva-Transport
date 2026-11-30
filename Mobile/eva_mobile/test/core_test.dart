@@ -136,6 +136,10 @@ void main() {
       expect(redirectFor(employee, '/login'), '/employee/home');
       expect(redirectFor(employee, '/admin/dashboard'), '/employee/home');
       expect(redirectFor(employee, '/employee/map'), isNull);
+    // Shared screens: profile and a voluntary password change.
+    expect(redirectFor(employee, '/profile'), isNull);
+    expect(redirectFor(employee, '/change-password'), isNull);
+    expect(redirectFor(mustChange, '/profile'), '/change-password');
       expect(redirectFor(admin, '/splash'), '/admin/dashboard');
     });
   });

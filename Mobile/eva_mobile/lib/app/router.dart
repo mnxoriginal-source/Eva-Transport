@@ -21,6 +21,7 @@ import '../features/messages/presentation/conversations_screen.dart';
 import '../features/notifications/presentation/notifications_screen.dart';
 import '../features/reports/presentation/my_reports_screen.dart';
 import '../features/reports/presentation/report_detail_screen.dart';
+import '../features/settings/presentation/profile_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
 import '../features/shell/role_shell.dart';
 import '../features/truck_driver/presentation/truck_screens.dart';
@@ -37,7 +38,7 @@ const _rolePrefix = {
 };
 
 /// Screens every signed-in role may open on top of its tabs.
-const _sharedPrefixes = ['/chat/', '/report/', '/notifications', '/messages'];
+const _sharedPrefixes = ['/chat/', '/report/', '/notifications', '/messages', '/profile', '/change-password'];
 
 /// Pure redirect rule (unit-tested): where should [location] go for [session]? null = stay.
 String? redirectFor(SessionState session, String location) {
@@ -82,6 +83,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(path: '/change-password', builder: (_, _) => const ChangePasswordScreen()),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
+      GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen()),
       GoRoute(path: '/chat/:id', builder: (_, s) => ChatScreen(conversationId: int.parse(s.pathParameters['id']!))),
       GoRoute(path: '/report/:id', builder: (_, s) => ReportDetailScreen(reportId: int.parse(s.pathParameters['id']!))),
       GoRoute(path: '/notifications', builder: (_, _) => const NotificationsScreen(showBack: true)),

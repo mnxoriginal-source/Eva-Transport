@@ -1,3 +1,4 @@
+import 'package:eva_mobile/app/connection.dart';
 import 'package:eva_mobile/core/auth/auth_api.dart';
 import 'package:eva_mobile/core/auth/auth_models.dart';
 import 'package:eva_mobile/core/auth/token_storage.dart';
@@ -81,6 +82,7 @@ Future<ProviderContainer> makeContainer({
   Map<String, Object> prefs = const {},
   TextBundles? texts,
   List<Override> extra = const [],
+  Stream<bool> Function()? connectivity,
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
   final p = await SharedPreferences.getInstance();
@@ -90,6 +92,7 @@ Future<ProviderContainer> makeContainer({
     authApiProvider.overrideWithValue(api),
     tokenStorageProvider.overrideWithValue(storage),
     realtimeConnectorProvider.overrideWith((ref) {}), // no SignalR in tests
+    connectivityProvider.overrideWithValue(connectivity ?? () => Stream.value(true)), // online unless a test says otherwise
     ...extra,
   ]);
 }

@@ -20,7 +20,9 @@ final conversationsProvider = FutureProvider.autoDispose<List<Conversation>>((re
 
 /// Total unread messages for the tab badge.
 final unreadMessagesProvider = FutureProvider.autoDispose<int>((ref) async {
-  final sub = ref.watch(realtimeProvider).on('message').listen((_) => ref.invalidateSelf());
+  // New message, or a conversation read here or on another device.
+  final rt = ref.watch(realtimeProvider);
+  final sub = rt.events.where((e) => e.name == 'message' || e.name == 'conversationRead').listen((_) => ref.invalidateSelf());
   ref.onDispose(sub.cancel);
   final dio = ref.watch(apiClientProvider);
   final res = await apiCall(() => dio.get<Map<String, dynamic>>('/api/conversations/unread-count'));

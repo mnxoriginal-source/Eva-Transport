@@ -76,7 +76,7 @@ class AdminDashboardScreen extends ConsumerWidget {
       body: RefreshIndicator(
         onRefresh: refresh,
         child: switch (dash) {
-          AsyncData(:final value) => ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
+          AsyncValue(:final value?) => ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
               GridView.count(
                 crossAxisCount: 2,
                 shrinkWrap: true,
@@ -293,7 +293,7 @@ class AdminAnalyticsScreen extends ConsumerWidget {
         Text(t('m.admin.last7'), style: Theme.of(context).textTheme.bodySmall),
       ])),
       body: switch (dash) {
-        AsyncData(:final value) => ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
+        AsyncValue(:final value?) => ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
             Row(children: [
               Expanded(child: KpiTile(icon: Icons.speed_rounded, tone: BadgeTone.success, value: value.onTimeRatePercent == null ? '—' : '${value.onTimeRatePercent!.round()}%', label: t('m.admin.onTime'))),
               const SizedBox(width: 12),
@@ -384,7 +384,7 @@ class AdminSystemScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(t('m.admin.system'))),
       body: switch (s) {
-        AsyncData(:final value) => ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
+        AsyncValue(:final value?) => ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
             EvaCard(
               child: Column(children: [
                 row(t('m.admin.environment'), value.environment),

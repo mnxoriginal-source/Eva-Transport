@@ -40,7 +40,7 @@ class EmployeeHomeScreen extends ConsumerWidget {
       body: RefreshIndicator(
         onRefresh: refresh,
         child: switch (dash) {
-          AsyncData(:final value) => _Body(d: value),
+          AsyncValue(:final value?) => _Body(d: value),
           AsyncError(:final error) => ListView(children: [SizedBox(height: 420, child: ErrorRetryView(error: error, onRetry: refresh))]),
           _ => StateView.loading(),
         },

@@ -70,7 +70,7 @@ class _TruckHomeScreenState extends ConsumerState<TruckHomeScreen> {
       body: RefreshIndicator(
         onRefresh: _refresh,
         child: switch (dash) {
-          AsyncData(:final value) => _HomeBody(d: value),
+          AsyncValue(:final value?) => _HomeBody(d: value),
           AsyncError(:final error) => ListView(children: [SizedBox(height: 420, child: ErrorRetryView(error: error, onRetry: _refresh))]),
           _ => StateView.loading(),
         },
@@ -208,7 +208,7 @@ class _TruckDeliveriesScreenState extends ConsumerState<TruckDeliveriesScreen> {
             switch (list) {
               AsyncData(:final value) when value.isEmpty =>
                 SizedBox(height: 320, child: StateView.empty(title: t('m.truck.noDeliveries'), icon: Icons.inventory_2_outlined)),
-              AsyncData(:final value) => Column(children: [
+              AsyncValue(:final value?) => Column(children: [
                   for (final trip in value) Padding(padding: const EdgeInsets.only(bottom: 12), child: DeliveryCard(trip: trip)),
                 ]),
               AsyncError(:final error) => SizedBox(height: 360, child: ErrorRetryView(error: error, onRetry: _refresh)),
@@ -242,7 +242,7 @@ class TruckDeliveryScreen extends ConsumerWidget {
         ]),
       ),
       body: switch (trip) {
-        AsyncData(:final value) => _detail(context, ref, tr, value, truck),
+        AsyncValue(:final value?) => _detail(context, ref, tr, value, truck),
         AsyncError(:final error) => ErrorRetryView(error: error, onRetry: () => ref.invalidate(truckTripProvider(tripId))),
         _ => StateView.loading(),
       },

@@ -32,7 +32,7 @@ class ReportDetailScreen extends ConsumerWidget {
       ])),
       bottomNavigationBar: admin && detail.value != null ? _CommentBar(reportId: reportId) : null,
       body: switch (detail) {
-        AsyncData(:final value) => RefreshIndicator(
+        AsyncValue(:final value?) => RefreshIndicator(
             onRefresh: () async => ref.invalidate(reportDetailProvider(reportId)),
             child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
               EvaCard(

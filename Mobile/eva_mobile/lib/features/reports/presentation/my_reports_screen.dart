@@ -53,7 +53,7 @@ class _MyReportsScreenState extends ConsumerState<MyReportsScreen> {
           await ref.read(myReportsProvider.future).catchError((_) => <Report>[]);
         },
         child: switch (list) {
-          AsyncData(:final value) => _list(context, tr, value),
+          AsyncValue(:final value?) => _list(context, tr, value),
           AsyncError(:final error) => ListView(children: [SizedBox(height: 420, child: ErrorRetryView(error: error, onRetry: () => ref.invalidate(myReportsProvider)))]),
           _ => StateView.loading(),
         },

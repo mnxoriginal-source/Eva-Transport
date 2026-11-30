@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/auth/session.dart';
 import '../../../core/config/app_config.dart';
@@ -63,6 +64,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         children: [
           if (user != null) ...[
             EvaCard(
+              key: const Key('settings-profile'),
+              onTap: user.mustChangePassword ? null : () => context.push('/profile'),
               child: Row(children: [
                 Initials(user.initials, size: 48, highlight: true),
                 const SizedBox(width: 12),
@@ -73,6 +76,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     if (user.companyName != null) Text(user.companyName!, style: theme.textTheme.bodySmall),
                   ]),
                 ),
+                if (!user.mustChangePassword) const Icon(Icons.chevron_right_rounded),
               ]),
             ),
             const SizedBox(height: 16),

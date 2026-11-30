@@ -40,7 +40,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       final m = ChatMessage.fromJson(e.data);
       if (m.conversationId != widget.conversationId) return;
       _add(m);
-      _repo.markRead(widget.conversationId).ignore();
+      // Read while the chat is open → the tab badge must not count it.
+      _repo.markRead(widget.conversationId).then((_) {
+        if (mounted) ref.invalidate(unreadMessagesProvider);
+      }, onError: (_) {});
     });
   }
 

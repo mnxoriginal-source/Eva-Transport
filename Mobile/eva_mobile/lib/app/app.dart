@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/i18n/i18n.dart';
 import '../core/realtime/realtime.dart';
 import '../core/theme/app_theme.dart';
+import 'connection.dart';
 import 'router.dart';
 
 class EvaApp extends ConsumerWidget {
@@ -24,6 +25,7 @@ class EvaApp extends ConsumerWidget {
       themeMode: ref.watch(themeModeProvider),
       theme: buildTheme(Brightness.light, arabic: tr.isArabic),
       darkTheme: buildTheme(Brightness.dark, arabic: tr.isArabic),
+      builder: (context, child) => ConnectionBanner(child: child ?? const SizedBox.shrink()),
     );
   }
 }

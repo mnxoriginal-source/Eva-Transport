@@ -46,9 +46,17 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
       _busy = true;
       _error = null;
     });
+    final voluntary = Navigator.of(context).canPop();
+    final messenger = ScaffoldMessenger.of(context);
+    final done = ref.read(translationsProvider).t('auth.passwordChanged');
     try {
       await ref.read(sessionProvider.notifier).changePassword(_current.text, _next.text);
-      // mustChangePassword is now false → the router moves on to the role home.
+      // First sign-in: mustChangePassword is now false → the router moves on to the role home.
+      // Opened from "My profile": go back there.
+      if (voluntary && mounted) {
+        Navigator.of(context).pop();
+        messenger.showSnackBar(SnackBar(content: Text(done)));
+      }
     } catch (e) {
       if (mounted) setState(() => _error = errorText(ref.read(translationsProvider), e));
     } finally {
@@ -75,7 +83,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
         );
 
     return Scaffold(
-      appBar: AppBar(title: Text(t('auth.firstLogin.title'), style: theme.textTheme.titleLarge)),
+      appBar: AppBar(title: Text(t(user?.mustChangePassword == false ? 'auth.changePassword' : 'auth.firstLogin.title'), style: theme.textTheme.titleLarge)),
       body: SafeArea(
         child: Form(
           key: _form,

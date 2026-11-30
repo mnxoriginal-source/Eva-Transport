@@ -87,7 +87,7 @@ class AdminListScaffold<T> extends ConsumerWidget {
           const SizedBox(height: 12),
           switch (list) {
             AsyncData(:final value) when value.items.isEmpty => SizedBox(height: 280, child: StateView.empty(title: t('m.admin.noResults'), icon: Icons.search_off_rounded)),
-            AsyncData(:final value) => EvaCard(
+            AsyncValue(:final value?) => EvaCard(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                 child: Column(children: [
                   for (var i = 0; i < value.items.length; i++) ...[if (i > 0) const Divider(), row(context, value.items[i])],
