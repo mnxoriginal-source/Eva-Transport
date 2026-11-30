@@ -20,10 +20,13 @@
             <action android:name="android.media.action.IMAGE_CAPTURE"/>
         </intent>
     </queries>
+    <!-- usesCleartextTraffic: true in debug builds; in release only when built with -PevaAllowHttp=true
+         (a test APK that talks to the API on the PC over the local network). A production build keeps HTTPS only. -->
     <application
         android:label="EVA Transport"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="${usesCleartextTraffic}">
         <activity
             android:name=".MainActivity"
             android:exported="true"
