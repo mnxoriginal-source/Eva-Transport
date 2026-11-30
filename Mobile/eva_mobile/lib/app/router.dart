@@ -4,6 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../core/auth/auth_models.dart';
 import '../core/auth/session.dart';
+import '../features/admin/presentation/admin_dashboard_screen.dart';
+import '../features/admin/presentation/admin_manage_screens.dart';
+import '../features/admin/presentation/admin_map_reports_screens.dart';
+import '../features/admin/presentation/admin_trips_screen.dart';
 import '../features/auth/presentation/change_password_screen.dart';
 import '../features/auth/presentation/login_screen.dart';
 import '../features/auth/presentation/splash_screen.dart';
@@ -64,11 +68,6 @@ StatefulShellRoute _roleShell(AppRole role, List<Widget Function()> screens) {
   );
 }
 
-List<Widget Function()> _placeholders(AppRole role, String roleKey) => [
-      () => RoleHomePlaceholder(roleKey: roleKey),
-      for (final tab in roleTabs[role]!.skip(1)) () => ComingSoonTab(titleKey: tab.labelKey, icon: tab.icon),
-    ];
-
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier(0);
   ref.listen(sessionProvider, (_, _) => refresh.value++);
@@ -109,7 +108,26 @@ final routerProvider = Provider<GoRouter>((ref) {
         () => const TruckReportsTab(),
         () => const ConversationsScreen(),
       ]),
-      _roleShell(AppRole.admin, _placeholders(AppRole.admin, 'role.admin')),
+      // Admin screens opened from the Manage hub / More tab (on top of the tabs).
+      for (final (path, screen) in <(String, Widget Function())>[
+        ('/admin/users', () => const AdminUsersScreen()),
+        ('/admin/companies', () => const AdminCompaniesScreen()),
+        ('/admin/employees', () => const AdminEmployeesScreen()),
+        ('/admin/fleet', () => const AdminFleetScreen()),
+        ('/admin/drivers', () => const AdminDriversScreen()),
+        ('/admin/trips', () => const AdminTripsScreen()),
+        ('/admin/maintenance', () => const AdminMaintenanceScreen()),
+        ('/admin/system', () => const AdminSystemScreen()),
+        ('/admin/analytics', () => const AdminAnalyticsScreen()),
+      ])
+        GoRoute(path: path, builder: (_, _) => screen()),
+      _roleShell(AppRole.admin, [
+        () => const AdminDashboardScreen(),
+        () => const AdminMapScreen(),
+        () => const AdminManageScreen(),
+        () => const AdminReportsScreen(),
+        () => const AdminMoreScreen(),
+      ]),
     ],
   );
 });

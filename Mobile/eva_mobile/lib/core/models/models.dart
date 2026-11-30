@@ -448,10 +448,11 @@ class Contact {
 
 class Report {
   const Report({required this.id, required this.type, required this.title, required this.description, required this.priority, required this.status,
-      this.busPlateNumber, this.truckPlateNumber, this.createdByName, this.assignedToName, this.resolutionDetails, required this.createdAt, required this.attachmentCount});
+      this.busPlateNumber, this.truckPlateNumber, this.createdByName, this.assignedToName, this.resolutionDetails, required this.createdAt, required this.attachmentCount,
+      this.assignedToUserId, this.companyName});
   final int id, attachmentCount;
   final String type, title, description, priority, status;
-  final String? busPlateNumber, truckPlateNumber, createdByName, assignedToName, resolutionDetails;
+  final String? busPlateNumber, truckPlateNumber, createdByName, assignedToName, resolutionDetails, assignedToUserId, companyName;
   final DateTime createdAt;
 
   factory Report.fromJson(Map<String, dynamic> j) => Report(
@@ -465,6 +466,8 @@ class Report {
         truckPlateNumber: j['truckPlateNumber'] as String?,
         createdByName: j['createdByName'] as String?,
         assignedToName: j['assignedToName'] as String?,
+        assignedToUserId: j['assignedToUserId'] as String?,
+        companyName: j['companyName'] as String?,
         resolutionDetails: j['resolutionDetails'] as String?,
         createdAt: _date(j['createdAt'])!,
         attachmentCount: j['attachmentCount'] as int? ?? 0,
@@ -478,10 +481,19 @@ class ReportHistoryEntry {
   final DateTime createdAt;
 }
 
+/// A file attached to a report (AttachmentDto).
+class ReportAttachment {
+  const ReportAttachment(this.id, this.fileName, this.contentType, this.sizeBytes);
+  final int id, sizeBytes;
+  final String fileName, contentType;
+  bool get isImage => contentType.startsWith('image/');
+}
+
 class ReportDetail {
-  const ReportDetail(this.report, this.history);
+  const ReportDetail(this.report, this.history, [this.attachments = const []]);
   final Report report;
   final List<ReportHistoryEntry> history;
+  final List<ReportAttachment> attachments;
 
   factory ReportDetail.fromJson(Map<String, dynamic> j) => ReportDetail(
         Report.fromJson(j['report'] as Map<String, dynamic>),
@@ -489,6 +501,10 @@ class ReportDetail {
             .map((e) => e as Map<String, dynamic>)
             .map((h) => ReportHistoryEntry(h['action'] as String? ?? '', h['fromStatus'] as String?, h['toStatus'] as String?, h['note'] as String?,
                 h['changedByName'] as String? ?? '', _date(h['createdAt'])!))
+            .toList(),
+        (j['attachments'] as List? ?? const [])
+            .map((e) => e as Map<String, dynamic>)
+            .map((a) => ReportAttachment(a['id'] as int, a['fileName'] as String? ?? '', a['contentType'] as String? ?? '', (a['sizeBytes'] as num?)?.toInt() ?? 0))
             .toList(),
       );
 }

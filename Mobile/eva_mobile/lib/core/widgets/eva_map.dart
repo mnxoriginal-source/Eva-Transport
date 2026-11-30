@@ -7,10 +7,11 @@ import '../theme/app_theme.dart';
 enum MarkerKind { bus, truck, me, stop, worker, pickedUp }
 
 class EvaMarker {
-  const EvaMarker(this.point, this.kind, {this.label});
+  const EvaMarker(this.point, this.kind, {this.label, this.onTap});
   final LatLng point;
   final MarkerKind kind;
   final String? label;
+  final VoidCallback? onTap;
 }
 
 /// OpenStreetMap map like the web's LiveMap: same tiles, dark filter in dark mode, planned route dashed in yellow,
@@ -85,7 +86,7 @@ class EvaMap extends StatelessWidget {
           height: size,
           decoration: BoxDecoration(color: color, shape: BoxShape.circle, border: Border.all(color: border ?? const Color(0xFF0A0D10), width: 3)),
         );
-    return switch (m.kind) {
+    final marker = switch (m.kind) {
       MarkerKind.bus || MarkerKind.truck => Marker(
           point: m.point,
           width: 40,
@@ -105,5 +106,7 @@ class EvaMap extends StatelessWidget {
       MarkerKind.pickedUp => Marker(point: m.point, width: 18, height: 18, child: dot(const Color(0xFF8A8F98), 18)),
       MarkerKind.stop => Marker(point: m.point, width: 18, height: 18, child: dot(Colors.white, 18)),
     };
+    if (m.onTap == null) return marker;
+    return Marker(point: marker.point, width: marker.width, height: marker.height, child: GestureDetector(onTap: m.onTap, child: marker.child));
   }
 }
