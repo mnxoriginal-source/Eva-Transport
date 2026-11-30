@@ -10,7 +10,7 @@ phase waits for the owner's "OK" before the next one starts. Talk to the owner i
 | 0 – Requirements check | ✅ Done (2026-11-29) | See "Machine setup" below |
 | 1 – ERD | ✅ Done, waiting for the owner's OK | `docs/ERD.md`, `docs/ERD.png/.svg`, `docs/erd/`, `docs/ERD.dbml` |
 | 2 – Figma | ✅ Done, waiting for the owner's OK (with Figma limits, see below) | Web file in Figma; **mobile design drawn as HTML → PNG** in `docs/design/mobile` (owner chose this when the Figma Starter plan blocked further MCP calls). Optional later: upload the PNGs to a Figma file "EVA Transport – Mobile" and finish the Design System page layout. |
-| 3 – Flutter app | 🟡 Steps 1–3 of 7 done (2026-11-30) | Step 1: setup, theme, i18n/RTL, API client, auth, role shells. Step 2: employee home (live ETA, mini map, next bus, call/message driver, quick messages), live map, notifications, conversations + chat, my reports + report sheet (attachments) + report detail; SignalR (message, notification, location, conversationRead). Step 3: bus driver home (start / delay sheet / breakdown / resume / finish, route progress, next-stop ETA), pickup list (✓ picked up, ✗ absent, change status), route map, reports (bus types), notifications bell; GPS sharing in a location foreground service with a "Stop sharing" notification button, resumes after restart, stops on finish/sign-out. Verified on the emulator incl. screen off. Next: step 4 – Truck driver |
+| 3 – Flutter app | 🟡 Steps 1–4 of 7 done (2026-11-30) | Step 1: setup, theme, i18n/RTL, API client, auth, role shells. Step 2: employee home (live ETA, mini map, next bus, call/message driver, quick messages), live map, notifications, conversations + chat, my reports + report sheet (attachments) + report detail; SignalR (message, notification, location, conversationRead). Step 3: bus driver home (start / delay sheet / breakdown / resume / finish, route progress, next-stop ETA), pickup list (✓ picked up, ✗ absent, change status), route map, reports (bus types), notifications bell; GPS sharing in a location foreground service with a "Stop sharing" notification button, resumes after restart, stops on finish/sign-out. Verified on the emulator incl. screen off. Step 4: truck driver home (current/next delivery, start / delay / resume / delivered, sharing, today's numbers), deliveries (today / upcoming / done) → detail (map, from/to, planned, cargo, actions, report), route map, reports (truck types); sharing starts with a delivery and stops when none is running; shared driver widgets in features/driver. Next: step 5 – Admin |
 
 ## Phase 3 – how to build and run the app (state after step 1)
 
@@ -24,7 +24,11 @@ phase waits for the owner's "OK" before the next one starts. Talk to the owner i
 - Texts: `node tool/export_i18n.mjs` regenerates assets/i18n/{en,ar}.json from the web's src/i18n + tool/mobile_texts.json.
 - Run: API `cd Backend/Eva_Transport_API; dotnet run --launch-profile http-dev-data-lan`; emulator
   `& D:\Android\sdk\emulator\emulator.exe -avd Pixel_8_API_36`; app `cd Mobile/eva_mobile; flutter run` (first Gradle build ≈ 15 min).
-- Checks: `flutter analyze` (clean), `flutter test` (37 tests after step 3).
+- Checks: `flutter analyze` (clean), `flutter test` (41 tests after step 4).
+- Map fix (step 4): `CameraFit.bounds(..., forceIntegerZoomLevel: true)` – at some fractional fitted zooms flutter_map drew no
+  tiles until the user zoomed (seen on the truck route).
+- Dev-DB test data made for step 4 (as admin through the API): truck deliveries #3 "DEL-3" (Nasr City depot → Ring Road
+  warehouse, now Completed through the app) and #4 "DEL-4" (Ring Road warehouse → El Obour market, Scheduled) for truck #1 / driver #1.
 - GPS sharing design (step 3, lib/core/location): the GPS stream runs inside the flutter_foreground_task service engine and
   each fix is passed to the app, which posts it (max 1 per 10 s). Why: geolocator stops the app engine's stream when the
   screen goes off; the plugin option `stopWithTask: true` (v11) stops the service on every app pause, so it is NOT used –

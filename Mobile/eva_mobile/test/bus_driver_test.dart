@@ -174,7 +174,10 @@ void main() {
       gps.emit(30.01);
       gps.emit(30.02); // within 10 s → skipped
       gps.emit(30.03);
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      // Wait for the (async) post of the first fix; the other two are skipped synchronously by the 10 s limit.
+      for (var i = 0; i < 200 && c.read(locationSharingProvider).sent == 0; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
       expect(sent.length, 1);
       expect(sent.single.path, '/api/locations');
       expect((sent.single.data as Map)['vehicleId'], 3);

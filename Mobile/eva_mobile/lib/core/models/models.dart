@@ -125,6 +125,76 @@ class BusDriverDashboard {
   }
 }
 
+/// A truck delivery (TruckTripDto).
+class TruckTrip {
+  const TruckTrip({
+    required this.id,
+    required this.reference,
+    required this.startTime,
+    required this.endTime,
+    required this.status,
+    this.statusNote,
+    this.cargoDescription,
+    this.origin,
+    this.destination,
+    this.actualStartTime,
+    this.actualEndTime,
+    required this.truckId,
+    required this.truckPlateNumber,
+    this.truckDriverName,
+  });
+  final int id, truckId;
+  final String reference, status, truckPlateNumber;
+  final DateTime startTime, endTime;
+  final DateTime? actualStartTime, actualEndTime;
+  final String? statusNote, cargoDescription, truckDriverName;
+  final GeoPoint? origin, destination;
+
+  bool get running => status == 'InProgress' || status == 'Delayed';
+  bool get done => status == 'Completed' || status == 'Cancelled';
+
+  factory TruckTrip.fromJson(Map<String, dynamic> j) => TruckTrip(
+        id: j['id'] as int,
+        reference: j['reference'] as String? ?? '#${j['id']}',
+        startTime: _date(j['startTime'])!,
+        endTime: _date(j['endTime'])!,
+        status: j['status'] as String,
+        statusNote: j['statusNote'] as String?,
+        cargoDescription: j['cargoDescription'] as String?,
+        origin: GeoPoint.fromJson(j['origin']),
+        destination: GeoPoint.fromJson(j['destination']),
+        actualStartTime: _date(j['actualStartTime']),
+        actualEndTime: _date(j['actualEndTime']),
+        truckId: j['truckId'] as int,
+        truckPlateNumber: j['truckPlateNumber'] as String? ?? '',
+        truckDriverName: j['truckDriverName'] as String?,
+      );
+}
+
+/// GET /api/dashboard/truck-driver.
+class TruckDriverDashboard {
+  const TruckDriverDashboard({this.driver, required this.trucks, this.currentTrip, required this.todayTrips, required this.upcomingTrips, this.completedToday = 0, this.plannedDistanceKmToday});
+  final DriverInfo? driver;
+  final List<Vehicle> trucks;
+  final TruckTrip? currentTrip;
+  final List<TruckTrip> todayTrips, upcomingTrips;
+  final int completedToday;
+  final double? plannedDistanceKmToday;
+
+  factory TruckDriverDashboard.fromJson(Map<String, dynamic> j) {
+    List<TruckTrip> trips(Object? v) => (v as List? ?? const []).map((e) => TruckTrip.fromJson(e as Map<String, dynamic>)).toList();
+    return TruckDriverDashboard(
+      driver: j['driver'] == null ? null : DriverInfo.fromJson(j['driver'] as Map<String, dynamic>),
+      trucks: (j['trucks'] as List? ?? const []).map((e) => Vehicle.fromJson(e as Map<String, dynamic>)).toList(),
+      currentTrip: j['currentTrip'] == null ? null : TruckTrip.fromJson(j['currentTrip'] as Map<String, dynamic>),
+      todayTrips: trips(j['todayTrips']),
+      upcomingTrips: trips(j['upcomingTrips']),
+      completedToday: j['completedToday'] as int? ?? 0,
+      plannedDistanceKmToday: _num(j['plannedDistanceKmToday']),
+    );
+  }
+}
+
 class VehicleMap {
   const VehicleMap({required this.vehicleType, required this.vehicleId, required this.plateNumber, this.latitude, this.longitude,
       this.speedKmh, this.lastLocationAt, required this.hasLocation, this.currentTripId, this.currentTripStatus, this.driverName, this.companyName});

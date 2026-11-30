@@ -50,7 +50,8 @@ class EvaMap extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final points = fitTo ?? [...markers.map((m) => m.point), ...planned];
     final CameraFit? fit = fitAll && points.length >= 2
-        ? CameraFit.bounds(bounds: LatLngBounds.fromPoints(points), padding: padding, maxZoom: 16)
+        // Whole zoom levels: at some fitted fractional zooms (seen ~11.x on the truck route) no tiles were drawn until the user zoomed.
+        ? CameraFit.bounds(bounds: LatLngBounds.fromPoints(points), padding: padding, maxZoom: 16, forceIntegerZoomLevel: true)
         : null;
     return FlutterMap(
       mapController: controller,
@@ -64,8 +65,7 @@ class EvaMap extends StatelessWidget {
         TileLayer(
           urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
           userAgentPackageName: 'com.evatransport.eva_mobile',
-          tileBuilder: dark ? darkModeTileBuilder : null,
-        ),
+          tileBuilder: dark ? darkModeTileBuilder : null,        ),
         if (actual.length >= 2)
           PolylineLayer(polylines: [Polyline(points: actual, strokeWidth: 4, color: const Color(0xFFFFC528))]),
         if (planned.length >= 2)

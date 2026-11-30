@@ -19,6 +19,7 @@ import '../features/reports/presentation/my_reports_screen.dart';
 import '../features/reports/presentation/report_detail_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
 import '../features/shell/role_shell.dart';
+import '../features/truck_driver/presentation/truck_screens.dart';
 
 /// Report types each role may create (same rule as the API: employees EmployeeRequest/Incident/Operational).
 const employeeReportTypes = ['EmployeeRequest', 'Incident', 'Operational'];
@@ -100,7 +101,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         () => const BusReportsTab(),
         () => const ConversationsScreen(),
       ]),
-      _roleShell(AppRole.truckDriver, _placeholders(AppRole.truckDriver, 'role.truck')),
+      GoRoute(path: '/truck/delivery/:id', builder: (_, s) => TruckDeliveryScreen(tripId: int.parse(s.pathParameters['id']!))),
+      _roleShell(AppRole.truckDriver, [
+        () => const TruckHomeScreen(),
+        () => const TruckDeliveriesScreen(),
+        () => const TruckRouteScreen(),
+        () => const TruckReportsTab(),
+        () => const ConversationsScreen(),
+      ]),
       _roleShell(AppRole.admin, _placeholders(AppRole.admin, 'role.admin')),
     ],
   );

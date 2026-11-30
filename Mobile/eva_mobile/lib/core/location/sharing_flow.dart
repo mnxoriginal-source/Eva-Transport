@@ -19,7 +19,8 @@ Future<void> toggleSharing(BuildContext context, WidgetRef ref, Vehicle vehicle,
 
   if (await gps.checkPermission() != GpsPermission.granted) {
     if (!context.mounted) return;
-    final go = await showModalBottomSheet<bool>(context: context, isScrollControlled: true, useSafeArea: true, builder: (_) => const _Explainer());
+    final go = await showModalBottomSheet<bool>(
+        context: context, isScrollControlled: true, useSafeArea: true, builder: (_) => _Explainer(truck: vehicle.vehicleType == 'Truck'));
     if (go != true) return;
   }
   final truck = vehicle.vehicleType == 'Truck';
@@ -57,7 +58,8 @@ Future<void> resumeSharing(BuildContext context, WidgetRef ref, List<Vehicle> ve
 }
 
 class _Explainer extends ConsumerWidget {
-  const _Explainer();
+  const _Explainer({required this.truck});
+  final bool truck;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -74,15 +76,15 @@ class _Explainer extends ConsumerWidget {
     return ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(24, 0, 24, 24), children: [
       const Center(child: IconBox(Icons.satellite_alt_rounded, tone: BadgeTone.success, size: 72)),
       const SizedBox(height: 16),
-      Text(t('m.gps.explainTitle'), textAlign: TextAlign.center, style: theme.textTheme.titleLarge),
+      Text(t(truck ? 'm.gps.explainTitleTruck' : 'm.gps.explainTitle'), textAlign: TextAlign.center, style: theme.textTheme.titleLarge),
       const SizedBox(height: 20),
-      point(Icons.directions_bus_outlined, t('m.gps.explain1')),
+      point(truck ? Icons.local_shipping_outlined : Icons.directions_bus_outlined, t(truck ? 'm.gps.explain1Truck' : 'm.gps.explain1')),
       point(Icons.screen_lock_portrait_outlined, t('m.gps.explain2')),
       point(Icons.lock_outline_rounded, t('m.gps.explain3')),
       const SizedBox(height: 8),
       EvaButton(key: const Key('gps-allow'), label: t('m.gps.continue'), icon: Icons.my_location_rounded, onPressed: () => Navigator.pop(context, true)),
       const SizedBox(height: 8),
-      EvaButton(label: t('common.cancel'), style: EvaButtonStyle.ghost, onPressed: () => Navigator.pop(context, false)),
+      EvaButton(key: const Key('gps-cancel'), label: t('common.cancel'), style: EvaButtonStyle.ghost, onPressed: () => Navigator.pop(context, false)),
     ]);
   }
 }
