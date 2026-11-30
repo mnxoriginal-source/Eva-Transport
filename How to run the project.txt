@@ -1,0 +1,6 @@
+Backend (Eva_Transport_API) ->
+1- dotnet run --launch-profile http-dev-data
+
+Frontend (eva-fleet-navigator-main) -> 
+1- npm install
+2- npm run dev
