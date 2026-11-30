@@ -10,7 +10,7 @@ phase waits for the owner's "OK" before the next one starts. Talk to the owner i
 | 0 – Requirements check | ✅ Done (2026-11-29) | See "Machine setup" below |
 | 1 – ERD | ✅ Done, waiting for the owner's OK | `docs/ERD.md`, `docs/ERD.png/.svg`, `docs/erd/`, `docs/ERD.dbml` |
 | 2 – Figma | ✅ Done, waiting for the owner's OK (with Figma limits, see below) | Web file in Figma; **mobile design drawn as HTML → PNG** in `docs/design/mobile` (owner chose this when the Figma Starter plan blocked further MCP calls). Optional later: upload the PNGs to a Figma file "EVA Transport – Mobile" and finish the Design System page layout. |
-| 3 – Flutter app | 🟡 Steps 1–2 of 7 done (2026-11-29) | Step 1: setup, theme, i18n/RTL, API client, auth, role shells. Step 2: employee home (live ETA, mini map, next bus, call/message driver, quick messages), live map, notifications, conversations + chat, my reports + report sheet (attachments) + report detail; SignalR (message, notification, location, conversationRead). Verified on the emulator with trip #6 + fake GPS. Next: step 3 – Bus driver |
+| 3 – Flutter app | 🟡 Steps 1–3 of 7 done (2026-11-30) | Step 1: setup, theme, i18n/RTL, API client, auth, role shells. Step 2: employee home (live ETA, mini map, next bus, call/message driver, quick messages), live map, notifications, conversations + chat, my reports + report sheet (attachments) + report detail; SignalR (message, notification, location, conversationRead). Step 3: bus driver home (start / delay sheet / breakdown / resume / finish, route progress, next-stop ETA), pickup list (✓ picked up, ✗ absent, change status), route map, reports (bus types), notifications bell; GPS sharing in a location foreground service with a "Stop sharing" notification button, resumes after restart, stops on finish/sign-out. Verified on the emulator incl. screen off. Next: step 4 – Truck driver |
 
 ## Phase 3 – how to build and run the app (state after step 1)
 
@@ -24,10 +24,20 @@ phase waits for the owner's "OK" before the next one starts. Talk to the owner i
 - Texts: `node tool/export_i18n.mjs` regenerates assets/i18n/{en,ar}.json from the web's src/i18n + tool/mobile_texts.json.
 - Run: API `cd Backend/Eva_Transport_API; dotnet run --launch-profile http-dev-data-lan`; emulator
   `& D:\Android\sdk\emulator\emulator.exe -avd Pixel_8_API_36`; app `cd Mobile/eva_mobile; flutter run` (first Gradle build ≈ 15 min).
-- Checks: `flutter analyze` (clean), `flutter test` (29 tests after step 2).
+- Checks: `flutter analyze` (clean), `flutter test` (37 tests after step 3).
+- GPS sharing design (step 3, lib/core/location): the GPS stream runs inside the flutter_foreground_task service engine and
+  each fix is passed to the app, which posts it (max 1 per 10 s). Why: geolocator stops the app engine's stream when the
+  screen goes off; the plugin option `stopWithTask: true` (v11) stops the service on every app pause, so it is NOT used –
+  `android:stopWithTask="true"` in the manifest stops it when the app is swiped away; `forceLocationManager` avoids Google
+  fused "stationary throttling" with the screen off. Emulator test: `adb emu geo fix <lng> <lat>`.
+- Dev-DB note (step 3): the emulator's default position (Mountain View, 37.42,-122.08) was sent 4 times for bus #1 before the
+  test GPS was set, so trip #6's driven path has a jump to California (dev data only; harmless).
+- Reported, not fixed (web): the web NextStopEta says "All pickups done" whenever the server gives no next stop (stale GPS)
+  even if workers still wait; the app falls back to the first waiting worker.
 - Dev-DB test data made for step 2 (as admin through the API): trip #1 (stale, InProgress since 28 Nov) set to Completed;
   new bus trip #6 "Evening shift" with employee #1. Live test: `node Backend/scripts/fake-gps.mjs --trip 6 --speed 12 --interval 2`
   (EVA_DRIVER_EMAIL=busdriver@eva-dev.test, password from the owner).
+  Step 3 changed trip #6 through the app: status Delayed ("Heavy Traffic · +10 min · Accident on Salah Salem"), employee #1 PickedUp.
 - Emulator tip: after installing, wait ~20 s before typing; input sent while a debug build is still starting triggers
   Android's "isn't responding" dialog (not an app bug – verified: 0 % CPU, no Flutter errors, works when left to start).
 - Old notifications (before the server sent textKey) show raw values like "InProgress" on web and mobile; new ones are translated.

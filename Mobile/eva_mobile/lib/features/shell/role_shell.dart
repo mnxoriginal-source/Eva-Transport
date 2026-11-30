@@ -7,6 +7,7 @@ import '../../core/auth/session.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/eva_widgets.dart';
+import '../notifications/data/notifications_repository.dart';
 
 /// One bottom-navigation tab.
 class TabSpec {
@@ -77,8 +78,11 @@ class RoleShell extends ConsumerWidget {
 
 /// Main app bar of a role's home tab: logo, greeting + subtitle, notifications and settings.
 class HomeAppBar extends ConsumerWidget implements PreferredSizeWidget {
-  const HomeAppBar({super.key, required this.subtitle});
+  const HomeAppBar({super.key, required this.subtitle, this.showAlerts = false});
   final String subtitle;
+
+  /// Roles without an Alerts tab get a bell with the unread count.
+  final bool showAlerts;
 
   @override
   Size get preferredSize => const Size.fromHeight(72);
@@ -104,6 +108,17 @@ class HomeAppBar extends ConsumerWidget implements PreferredSizeWidget {
         ),
       ]),
       actions: [
+        if (showAlerts)
+          IconButton(
+            key: const Key('alerts-bell'),
+            tooltip: t('notif.title'),
+            onPressed: () => context.push('/notifications'),
+            icon: Badge(
+              isLabelVisible: (ref.watch(unreadNotificationsProvider).value ?? 0) > 0,
+              label: Text('${ref.watch(unreadNotificationsProvider).value ?? 0}'),
+              child: const Icon(Icons.notifications_none_rounded),
+            ),
+          ),
         IconButton(tooltip: t('m.settings.title'), icon: const Icon(Icons.settings_outlined), onPressed: () => context.push('/settings')),
         const SizedBox(width: 8),
       ],

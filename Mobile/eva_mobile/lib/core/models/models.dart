@@ -87,6 +87,44 @@ class BusTrip {
       );
 }
 
+/// A driver record (DriverDto, only the fields the app shows).
+class DriverInfo {
+  const DriverInfo(this.id, this.name, this.phone);
+  final int id;
+  final String name, phone;
+  factory DriverInfo.fromJson(Map<String, dynamic> j) => DriverInfo(j['id'] as int, j['name'] as String? ?? '', j['phone'] as String? ?? '');
+}
+
+/// A bus or truck (VehicleDto, only the fields the app shows).
+class Vehicle {
+  const Vehicle(this.id, this.vehicleType, this.plateNumber, this.capacity, this.model);
+  final int id, capacity;
+  final String vehicleType, plateNumber;
+  final String? model;
+  factory Vehicle.fromJson(Map<String, dynamic> j) =>
+      Vehicle(j['id'] as int, j['vehicleType'] as String? ?? 'Bus', j['plateNumber'] as String? ?? '', j['capacity'] as int? ?? 0, j['model'] as String?);
+}
+
+/// GET /api/dashboard/bus-driver.
+class BusDriverDashboard {
+  const BusDriverDashboard({this.driver, required this.buses, this.currentTrip, required this.upcomingTrips, this.recentTrips = const []});
+  final DriverInfo? driver;
+  final List<Vehicle> buses;
+  final BusTrip? currentTrip;
+  final List<BusTrip> upcomingTrips, recentTrips;
+
+  factory BusDriverDashboard.fromJson(Map<String, dynamic> j) {
+    List<BusTrip> trips(Object? v) => (v as List? ?? const []).map((e) => BusTrip.fromJson(e as Map<String, dynamic>)).toList();
+    return BusDriverDashboard(
+      driver: j['driver'] == null ? null : DriverInfo.fromJson(j['driver'] as Map<String, dynamic>),
+      buses: (j['buses'] as List? ?? const []).map((e) => Vehicle.fromJson(e as Map<String, dynamic>)).toList(),
+      currentTrip: j['currentTrip'] == null ? null : BusTrip.fromJson(j['currentTrip'] as Map<String, dynamic>),
+      upcomingTrips: trips(j['upcomingTrips']),
+      recentTrips: trips(j['recentTrips']),
+    );
+  }
+}
+
 class VehicleMap {
   const VehicleMap({required this.vehicleType, required this.vehicleId, required this.plateNumber, this.latitude, this.longitude,
       this.speedKmh, this.lastLocationAt, required this.hasLocation, this.currentTripId, this.currentTripStatus, this.driverName, this.companyName});
@@ -172,8 +210,9 @@ class StopEta {
 
 /// Live ETA of a bus trip. [status]: Ok | WaitingForGps | Stopped | NotRunning.
 class TripEta {
-  const TripEta({required this.tripId, required this.busId, required this.status, required this.tripStatus, this.lastFixAt, this.speedKmh, required this.stops});
+  const TripEta({required this.tripId, required this.busId, required this.status, required this.tripStatus, this.lastFixAt, this.speedKmh, required this.stops, this.nextStopEmployeeId});
   final int tripId, busId;
+  final int? nextStopEmployeeId;
   final String status, tripStatus;
   final DateTime? lastFixAt;
   final double? speedKmh;
@@ -188,6 +227,7 @@ class TripEta {
         tripStatus: j['tripStatus'] as String? ?? '',
         lastFixAt: _date(j['lastFixAt']),
         speedKmh: _num(j['speedKmh']),
+        nextStopEmployeeId: j['nextStopEmployeeId'] as int?,
         stops: (j['stops'] as List? ?? const [])
             .map((e) => e as Map<String, dynamic>)
             .map((s) => StopEta(s['employeeId'] as int, s['name'] as String? ?? '', s['pickupLocation'] as String? ?? '',

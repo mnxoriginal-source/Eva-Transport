@@ -7,6 +7,9 @@ import '../core/auth/session.dart';
 import '../features/auth/presentation/change_password_screen.dart';
 import '../features/auth/presentation/login_screen.dart';
 import '../features/auth/presentation/splash_screen.dart';
+import '../features/bus_driver/presentation/bus_home_screen.dart';
+import '../features/bus_driver/presentation/bus_route_screen.dart';
+import '../features/bus_driver/presentation/bus_workers_screen.dart';
 import '../features/employee/presentation/employee_home_screen.dart';
 import '../features/employee/presentation/employee_map_screen.dart';
 import '../features/messages/presentation/chat_screen.dart';
@@ -90,7 +93,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         () => const NotificationsScreen(),
         () => const MyReportsScreen(types: employeeReportTypes),
       ]),
-      _roleShell(AppRole.busDriver, _placeholders(AppRole.busDriver, 'role.bus')),
+      _roleShell(AppRole.busDriver, [
+        () => const BusHomeScreen(),
+        () => const BusRouteScreen(),
+        () => const BusWorkersScreen(),
+        () => const BusReportsTab(),
+        () => const ConversationsScreen(),
+      ]),
       _roleShell(AppRole.truckDriver, _placeholders(AppRole.truckDriver, 'role.truck')),
       _roleShell(AppRole.admin, _placeholders(AppRole.admin, 'role.admin')),
     ],
