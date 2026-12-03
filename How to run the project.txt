@@ -1,6 +1,7 @@
 Backend (Eva_Transport_API) ->
-1- dotnet run --launch-profile http-dev-data
+1- dotnet run --launch-profile http-demo-data
 
 Frontend (eva-fleet-navigator-main) -> 
 1- npm install
 2- npm run dev
+3- cloudflared tunnel --url http://localhost:8080
