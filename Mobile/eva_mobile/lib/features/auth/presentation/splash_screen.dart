@@ -18,8 +18,12 @@ class SplashScreen extends ConsumerWidget {
     final unreachable = ref.watch(sessionProvider) is SessionUnreachable;
     final theme = Theme.of(context);
     return Scaffold(
+      // Full width: the Scaffold body is laid out with loose constraints, so a bare Column would shrink to its
+      // content and sit at the start edge (left in English) instead of in the middle.
       body: SafeArea(
-        child: Column(children: [
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(children: [
           const Spacer(),
           Container(
             decoration: BoxDecoration(boxShadow: [BoxShadow(color: context.eva.primary.withValues(alpha: 0.35), blurRadius: 80)]),
@@ -60,6 +64,7 @@ class SplashScreen extends ConsumerWidget {
               ]),
             ),
         ]),
+        ),
       ),
     );
   }

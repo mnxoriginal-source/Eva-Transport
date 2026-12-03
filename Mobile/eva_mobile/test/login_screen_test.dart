@@ -3,6 +3,7 @@ import 'package:eva_mobile/core/auth/session.dart';
 import 'package:eva_mobile/core/auth/token_storage.dart';
 import 'package:eva_mobile/core/i18n/i18n.dart';
 import 'package:eva_mobile/core/network/api_exception.dart';
+import 'package:eva_mobile/core/widgets/eva_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -72,6 +73,28 @@ void main() {
     await tester.tap(find.byKey(const Key('login-submit')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('pw-new')), findsOneWidget);
+  });
+
+  testWidgets('after choosing the new password at first sign-in it opens the role home', (tester) async {
+    final (api, c) = await pump(tester);
+    api.mustChange = true;
+    api.role = 'BusDriver';
+    await tester.enterText(find.byKey(const Key('login-email')), 'busdriver@eva-dev.test');
+    await tester.enterText(find.byKey(const Key('login-password')), 'Start#Dev2026');
+    await tester.tap(find.byKey(const Key('login-submit')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('pw-current')), 'Start#Dev2026');
+    await tester.enterText(find.byKey(const Key('pw-new')), 'BusDriver123456789\$');
+    await tester.enterText(find.byKey(const Key('pw-confirm')), 'BusDriver123456789\$');
+    final save = find.byWidgetPredicate((w) => w is EvaButton && w.label == 'Save and continue');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(api.changeCalls, 1);
+    expect((c.read(sessionProvider) as SignedIn).user.mustChangePassword, isFalse);
+    expect(find.byKey(const Key('pw-new')), findsNothing); // left the Change password screen
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.text('Workers'), findsOneWidget); // bus-driver tab
   });
 
   testWidgets('Arabic is right-to-left with Arabic texts', (tester) async {

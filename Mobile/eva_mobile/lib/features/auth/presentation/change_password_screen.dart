@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/auth/auth_models.dart';
 import '../../../core/auth/session.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/eva_widgets.dart';
+import '../../shell/role_shell.dart';
 
 /// First sign-in (and after an administrator reset): the user must choose their own password.
 /// Same rules as the web and the server: 8+ characters, upper- and lower-case letters, a digit, different from the given one.
@@ -51,11 +53,16 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
     final done = ref.read(translationsProvider).t('auth.passwordChanged');
     try {
       await ref.read(sessionProvider.notifier).changePassword(_current.text, _next.text);
-      // First sign-in: mustChangePassword is now false → the router moves on to the role home.
-      // Opened from "My profile": go back there.
-      if (voluntary && mounted) {
+      if (!mounted) return;
+      if (voluntary) {
+        // Opened from "My profile": go back there.
         Navigator.of(context).pop();
         messenger.showSnackBar(SnackBar(content: Text(done)));
+      } else {
+        // First sign-in: open the role's home. The router does not move us on by itself, because
+        // /change-password is a page every signed-in user may open (from "My profile"), so it lets us stay.
+        final user = ref.read(sessionProvider.notifier).user;
+        if (user != null) context.go(homeOf(user.role));
       }
     } catch (e) {
       if (mounted) setState(() => _error = errorText(ref.read(translationsProvider), e));
