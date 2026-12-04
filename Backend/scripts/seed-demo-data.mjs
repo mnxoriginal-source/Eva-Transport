@@ -215,6 +215,21 @@ async function main() {
   await call("POST", "/api/notifications/broadcast", { title: "Holiday schedule", message: "No trips on Friday. Saturday trips run at the usual times.", companyId: company.A.id });
   console.log(`✓ 3 conversations and a broadcast (#${c1.id}, #${c2.id}, #${c3.id})`);
 
+  // ── Quick logins without data (listed in START_HERE.md) ──
+  const quick = [
+    { role: "Admin", fullName: "Dev Administrator", email: "admin@eva-dev.test", password: "Admin#Dev2026" },
+    { role: "BusDriver", fullName: "Dev Bus Driver", email: "busdriver@eva-dev.test", password: "BusDriver123456789$", phoneNumber: "01090000001", companyId: company.A.id, licenseType: "D", licenseNumber: "DEV-BUS-001" },
+    { role: "TruckDriver", fullName: "Dev Truck Driver", email: "truckdriver@eva-dev.test", password: "TruckDriver123456789$", phoneNumber: "01090000002", companyId: company.A.id, licenseType: "C", licenseNumber: "DEV-TRK-001" },
+    { role: "Employee", fullName: "Dev Employee", email: "employee@eva-dev.test", password: "Employee123456789$", phoneNumber: "01090000003", companyId: company.A.id, department: "Production",
+      pickupLocation: "Abbas El Akkad St, Nasr City", pickupLatitude: 30.0596, pickupLongitude: 31.3404 },
+  ];
+  for (const { password, ...q } of quick) {
+    await call("POST", "/api/users", { ...q, password: TEMP_PASSWORD, isActive: true });
+    const l = await call("POST", "/api/auth/login", { email: q.email, password: TEMP_PASSWORD }, "");
+    await call("POST", "/api/auth/change-password", { currentPassword: TEMP_PASSWORD, newPassword: password }, l.accessToken);
+  }
+  console.log("✓ 4 quick logins (@eva-dev.test, no trips)");
+
   console.log(`\nDone. Admin: ${DEMO_ADMIN.email}. Everyone else: the demo password. Example accounts:`);
   for (const p of [busDrivers[0], truckDrivers[0], ahmed, mona]) console.log("  " + p.email);
 }

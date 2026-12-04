@@ -1,4 +1,4 @@
-# EVA Transport - starts the presentation site and a public link (run through 2-start-demo.cmd).
+# EVA Transport - starts the presentation site and a public link (run through START-EVA.cmd).
 # Opens three windows: the API (on Eva_Transport_API_Demo), the web app, and the Cloudflare tunnel.
 # Closing those windows stops everything.
 $ErrorActionPreference = "Continue"
@@ -8,14 +8,14 @@ $web = Join-Path $root "Frontend\eva-fleet-navigator-main"
 $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
 
 $serverFile = Join-Path $PSScriptRoot "sql-server.txt"
-if (-not (Test-Path $serverFile)) { Write-Host "Run 1-setup-once.cmd first." -ForegroundColor Red; Read-Host "Press Enter to close"; exit 1 }
+if (-not (Test-Path $serverFile)) { Write-Host "Run START-EVA.cmd first." -ForegroundColor Red; Read-Host "Press Enter to close"; exit 1 }
 $server = (Get-Content $serverFile -Raw).Trim()
 $cf = (Get-Command cloudflared -ErrorAction SilentlyContinue).Source
 if (-not $cf) { foreach ($p in "${env:ProgramFiles(x86)}\cloudflared\cloudflared.exe", "$env:ProgramFiles\cloudflared\cloudflared.exe") { if (Test-Path $p) { $cf = $p } } }
 
 # 1. API on the presentation database (never the real one)
 $conn = "Data Source=$server;Database=Eva_Transport_API_Demo;Integrated Security=True;Encrypt=True;Trust Server Certificate=True"
-$apiCmd = "`$host.UI.RawUI.WindowTitle='EVA 1 - API (keep open)'; `$env:ASPNETCORE_ENVIRONMENT='Development'; `$env:ASPNETCORE_URLS='http://localhost:5017'; `$env:ConnectionStrings__DefaultConnection='$conn'; Set-Location '$api'; dotnet run --no-launch-profile"
+$apiCmd = "`$host.UI.RawUI.WindowTitle='EVA 1 - API (keep open)'; `$env:ASPNETCORE_ENVIRONMENT='Development'; `$env:ASPNETCORE_URLS='http://localhost:5017'; `$env:ConnectionStrings__DefaultConnection='$conn'; `$env:Database__ApplyMigrationsOnStartup='true'; Set-Location '$api'; dotnet run --no-launch-profile"
 Start-Process powershell -ArgumentList "-NoExit", "-Command", $apiCmd
 
 # 2. Web app (forwards /api and /hubs to the API)
@@ -32,7 +32,7 @@ if (-not $ready) { Write-Host "The API did not start - look at the window 'EVA 1
 Write-Host "Site is running on this PC: http://localhost:8080" -ForegroundColor Green
 
 # 3. Public link
-if (-not $cf) { Write-Host "cloudflared is missing - run 1-setup-once.cmd. The site still works on this PC: http://localhost:8080" -ForegroundColor Yellow; Read-Host "Press Enter to close"; exit 1 }
+if (-not $cf) { Write-Host "cloudflared is missing - run START-EVA.cmd again. The site still works on this PC: http://localhost:8080" -ForegroundColor Yellow; Read-Host "Press Enter to close"; exit 1 }
 # a new log file each run, so an older tunnel's link is never picked up
 $log = Join-Path $env:TEMP ("eva-tunnel-" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".log")
 $tunCmd = "`$host.UI.RawUI.WindowTitle='EVA 3 - Public link (keep open)'; & '$cf' tunnel --no-autoupdate --url http://localhost:8080 2>&1 | Tee-Object -FilePath '$log'"
